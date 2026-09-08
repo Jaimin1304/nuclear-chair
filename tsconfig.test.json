@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": [
+    "src/game/**/*.ts",
+    "src/services/save.ts",
+    "src/services/share.ts",
+    "src/services/webmcp.ts",
+    "src/ui/NuclearChair/scene.ts",
+    "tests/**/*.ts"
+  ]
+}
