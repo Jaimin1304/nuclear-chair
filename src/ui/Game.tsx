@@ -1,5 +1,3 @@
-'use client';
-import Image from 'next/image';
 import {
   useCallback,
   useEffect,
@@ -8,30 +6,38 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  Armchair,
   ArrowRight,
   ArrowUpRight,
   Atom,
   Banknote,
-  BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleHelp,
   Code,
+  Copy,
   Cpu,
+  Dices,
   Download,
+  Film,
   FlaskConical,
   Flame,
   Globe,
+  Image as ImageIcon,
   Layers,
   Megaphone,
+  MoreHorizontal,
   Play,
   Plus,
   Radio,
   RotateCcw,
   Save,
+  Share2,
   ShieldCheck,
+  SlidersHorizontal,
+  Smile,
   Sparkles,
+  Swords,
   Trophy,
   Upload,
   Users,
@@ -52,12 +58,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableRow,
-  TableHead,
   TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui/table';
+import { LocaleProvider, LanguageSwitch, useI18n } from '../i18n/react';
+import { localizeContent } from '../i18n';
 import {
   ACTIONS,
   actionCost,
@@ -67,23 +75,47 @@ import {
 } from '../game/engine';
 import {
   DIMS,
+  END_DATE,
   LABELS,
+  PACES,
   SEGMENTS,
+  START_DATE,
   share,
   type Action,
   type Dimension,
   type GameState,
+  type OriginId,
+  type Pace,
   type Policy,
   type Price,
   type Report,
+  type Resource,
   type Scale,
   type SimpleAction,
 } from '../game/state';
 import { dailySeed } from '../game/rng';
-import { EVENTS } from '../game/content/events';
-import { TECHS } from '../game/content/techs';
-import { ENDINGS } from '../game/content/endings';
-import { RIVALS } from '../game/content/rivals';
+import { ORIGINS, originById } from '../game/content/origins';
+import { currentEvent, effectiveChoice } from '../game/content/origin-events';
+import { TECHS, TECH_TIERS } from '../game/content/techs';
+import { ENDINGS, endingFor } from '../game/content/endings';
+import {
+  rivalCompanyName,
+  rivalDisplayName,
+  rivalNewsText,
+} from '../game/content/rival-profiles';
+import {
+  GAME_TITLE,
+  blastTierLabel,
+  dateLabel,
+  duration,
+  formatYield,
+  gameDateLabel,
+  generateComments,
+  turnTag,
+  turnUnit,
+  yieldAnalogy,
+  yieldParts,
+} from '../game/presentation';
 import {
   agiReadiness,
   projectedScores,
@@ -93,7 +125,6 @@ import {
 } from '../game/systems/research';
 import { finances } from '../game/systems/market';
 import {
-  loadGame,
   loadScores,
   loadUnlocks,
   recordScore,
@@ -104,20 +135,62 @@ import {
 } from '../services/save';
 import {
   copyText,
-  decodeRecord,
   downloadBlob,
-  reportPNG,
+  endingCardPNG,
+  isInAppBrowser,
+  nativeShareBlob,
+  reportGif,
+  reportLandscapePNG,
+  reportPortraitPNG,
+  reportStickerGif,
   reportText,
-  shareReport,
   shareURL,
+  victimActorId,
+  victimDisplayName,
+  victimExtraIds,
 } from '../services/share';
-import { sceneSvg } from './NuclearChair/scene';
+import {
+  loadStartupSession,
+  type ChallengeInvite,
+} from '../services/startup';
+import { sound, vibrateBlast } from '../services/audio';
 import { registerGameTools } from '../services/webmcp';
+import { OriginPanel, OriginPicker } from './Origins';
+import { RivalIntel } from './RivalIntel';
+import {
+  CeoPortrait,
+  NuclearChairCanvas,
+} from './NuclearChair/NuclearChairCanvas';
+import { PixelChair as Armchair } from './NuclearChair/PixelChair';
 
-type Modal = 'research' | 'release' | 'help' | 'menu' | 'agi' | 'ending' | null;
+type Modal =
+  | 'research'
+  | 'release'
+  | 'pivot'
+  | 'event'
+  | 'help'
+  | 'menu'
+  | 'agi'
+  | 'ending'
+  | null;
+
+type ExportKind = 'gif' | 'sticker' | 'portrait' | 'landscape' | 'ending';
+
+interface ExportPreview {
+  kind: ExportKind;
+  blob: Blob;
+  url: string;
+  filename: string;
+  title: string;
+  shareText: string;
+}
+
 const money = (n: number) => `$${n.toFixed(1)}M`;
+const moneyShort = (n: number) =>
+  Math.abs(n) >= 1000 ? `$${(n / 1000).toFixed(1)}B` : `$${Math.round(n)}M`;
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
-const icons: Record<SimpleAction, typeof Cpu> = {
+
+const actionIcons: Record<SimpleAction, typeof Cpu> = {
   boost: Zap,
   eval: FlaskConical,
   compute: Cpu,
@@ -128,31 +201,62 @@ const icons: Record<SimpleAction, typeof Cpu> = {
   product: Code,
   safety: ShieldCheck,
 };
-function Scene({
-  intensity = 0,
-  variant = 0,
-  className = '',
-}: {
-  intensity?: number;
-  variant?: number;
-  className?: string;
-}) {
-  return (
-    <div className={`office-scene ${className}`}>
-      <Image
-        unoptimized
-        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sceneSvg(intensity, variant))}`}
-        width={600}
-        height={420}
-        alt={
-          intensity > 0
-            ? '原创 CEO 瘫坐在办公椅上，窗外升起夸张蘑菇云'
-            : 'CEO 坐在办公室内，模型正在训练'
-        }
-      />
-    </div>
-  );
+
+const RELEASE_PRESETS: {
+  id: string;
+  emoji: string;
+  name: string;
+  desc: string;
+  policy: Policy;
+}[] = [
+  {
+    id: 'open-blast',
+    emoji: '🔥',
+    name: '开源炸场',
+    desc: '开源 · 低价 · 25%免费 · 核爆拉满',
+    policy: { open: true, price: 'low', free: 25 },
+  },
+  {
+    id: 'balanced',
+    emoji: '⚖️',
+    name: '均衡主流',
+    desc: '闭源 · 标准价 · 10%免费 · 稳健增长',
+    policy: { open: false, price: 'standard', free: 10 },
+  },
+  {
+    id: 'flagship',
+    emoji: '💎',
+    name: '旗舰收割',
+    desc: '闭源 · 高价 · 0%免费 · 利润最高',
+    policy: { open: false, price: 'premium', free: 0 },
+  },
+];
+
+function policyMatches(a: Policy, b: Policy) {
+  return a.open === b.open && a.price === b.price && a.free === b.free;
 }
+
+function recommendedAction(
+  s: GameState,
+  f: { revenue: number; expense: number; load: number; capacity: number },
+): { key: SimpleAction; urgent: boolean } | null {
+  if (s.ap < 1) return null;
+  if (s.resources.cash < Math.max(25, f.expense * 1.8) && s.fundingRounds < 6) {
+    return { key: 'finance', urgent: true };
+  }
+  if (f.load > f.capacity * 1.05) return { key: 'compute', urgent: true };
+  if (s.resources.trust < 35) return { key: 'safety', urgent: true };
+  if (s.project && s.project.work < s.project.required && s.project.boosts < 4) {
+    return { key: 'boost', urgent: false };
+  }
+  if (s.resources.talent < 18) return { key: 'recruit', urgent: false };
+  if (s.product < 45 && s.models.length > 0) {
+    return { key: 'product', urgent: false };
+  }
+  if (s.resources.hype < 55) return { key: 'marketing', urgent: false };
+  return null;
+}
+
 function ModalBox({
   open,
   onClose,
@@ -160,6 +264,7 @@ function ModalBox({
   description,
   children,
   wide = false,
+  className = '',
 }: {
   open: boolean;
   onClose: () => void;
@@ -167,7 +272,9 @@ function ModalBox({
   description: string;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
 }) {
+  const { tr } = useI18n();
   return (
     <Dialog
       open={open}
@@ -176,12 +283,13 @@ function ModalBox({
       }}
     >
       <DialogContent
-        className={`game-modal ${wide ? 'wide' : ''}`}
+        className={`game-modal ${wide ? 'wide' : ''} ${className}`}
         showCloseButton={false}
       >
         <button
+          type="button"
           className="icon-button modal-close"
-          aria-label="关闭弹窗"
+          aria-label={tr('关闭弹窗')}
           onClick={onClose}
         >
           <X size={20} />
@@ -195,6 +303,7 @@ function ModalBox({
     </Dialog>
   );
 }
+
 function Meter({ value, label }: { value: number; label: string }) {
   return (
     <Progress
@@ -204,6 +313,7 @@ function Meter({ value, label }: { value: number; label: string }) {
     />
   );
 }
+
 function Choices({
   value,
   onChange,
@@ -239,149 +349,179 @@ function Choices({
 }
 
 export default function Game() {
+  return (
+    <LocaleProvider>
+      <GameView />
+    </LocaleProvider>
+  );
+}
+
+function GameView() {
+  const { tr, locale } = useI18n();
   const [game, setGame] = useState<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const [saved, setSaved] = useState<GameState | null>(null);
+  const [challenge, setChallenge] = useState<ChallengeInvite | null>(null);
   const [loaded, setLoaded] = useState(false);
+
   const [company, setCompany] = useState('椅子智能');
+  useEffect(() => {
+    const timer = setTimeout(
+      () =>
+        setCompany((value) =>
+          value === '椅子智能' || value === 'Chair Intelligence'
+            ? locale === 'zh'
+              ? '椅子智能'
+              : 'Chair Intelligence'
+            : value,
+        ),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [locale]);
+
   const [series, setSeries] = useState('CHAIR');
+  const [origin, setOrigin] = useState<OriginId>('garage');
+  const [pace, setPace] = useState<Pace>('standard');
   const [mode, setMode] = useState<'daily' | 'free'>('daily');
   const [seedInput, setSeedInput] = useState('');
+  const [showSetup, setShowSetup] = useState(false);
+
   const [modal, setModal] = useState<Modal>(null);
   const [tab, setTab] = useState('overview');
+  const [activeRes, setActiveRes] = useState<Resource | null>(null);
   const [toast, setToast] = useState('');
   const [report, setReport] = useState<Report | null>(null);
   const [reportQueue, setReportQueue] = useState<Report[]>([]);
   const [blastKey, setBlastKey] = useState(0);
   const [reveal, setReveal] = useState(0);
-  const [reportGame, setReportGame] = useState<GameState | null>(null);
-  const [viewOnly, setViewOnly] = useState(false);
+
   const [newName, setNewName] = useState('');
   const [scale, setScale] = useState<Scale>('medium');
   const [focus, setFocus] = useState<Dimension[]>(['reasoning', 'coding']);
+  const [pivotFocus, setPivotFocus] = useState<Dimension[]>(['agent', 'coding']);
   const [policy, setPolicy] = useState<Policy>({
     open: false,
     price: 'standard',
     free: 10,
   });
+
   const [scores, setScores] = useState<ScoreEntry[]>([]);
   const [unlocks, setUnlocks] = useState<string[]>([]);
   const [variant, setVariant] = useState(0);
-  const [muted, setMuted] = useState(true);
-  const audioRef = useRef<AudioContext | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [busyLabel, setBusyLabel] = useState('');
+  const [exportPreview, setExportPreview] = useState<ExportPreview | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inApp = isInAppBrowser();
+
   const notify = useCallback((message: string) => setToast(message), []);
+
   useEffect(() => {
-    if (toast) {
-      const id = setTimeout(() => setToast(''), 5500);
-      return () => clearTimeout(id);
-    }
+    sound.muted = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(''), 4800);
+    return () => clearTimeout(id);
   }, [toast]);
+
+  // Revoke previous object URL when export preview changes or closes.
   useEffect(() => {
-    const initialLoad = setTimeout(() => {
-      try {
-        setSaved(loadGame());
-        setScores(loadScores());
-        setUnlocks(loadUnlocks());
-      } catch (e) {
-        notify(
-          e instanceof Error
-            ? e.message
-            : '浏览器存储不可用；仍可游玩并手动导出存档。',
-        );
-      }
-      if (window.location.hash.startsWith('#report=')) {
-        try {
-          const params = new URLSearchParams(window.location.hash.slice(1));
-          const shared = decodeRecord(params.get('report') ?? '');
-          setGame(shared);
-          gameRef.current = shared;
-          setViewOnly(true);
-          setReportGame(shared);
-          const r =
-            shared.reports.find((r) => r.id === params.get('release')) ??
-            shared.reports.filter((r) => !r.rival).at(-1);
-          if (r) setReport(r);
-        } catch {
-          notify('战报链接无效或版本不兼容，原有存档未受影响。');
-        }
-      }
+    const currentUrl = exportPreview?.url;
+    return () => {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, [exportPreview]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const session = loadStartupSession(
+        window.location.search,
+        window.location.hash,
+      );
+      setOrigin(
+        session.challenge?.origin ??
+          ORIGINS[Math.floor(Math.random() * ORIGINS.length)].id,
+      );
+      if (session.challenge) setPace(session.challenge.pace);
+      setSaved(session.saved);
+      setGame(session.game);
+      gameRef.current = session.game;
+      setChallenge(session.challenge);
+      setScores(loadScores());
+      setUnlocks(loadUnlocks());
+      if (session.warnings.length) notify(session.warnings.join('\n'));
       setLoaded(true);
     }, 0);
-    return () => clearTimeout(initialLoad);
+    return () => clearTimeout(timer);
   }, [notify]);
-  const commit = useCallback((next: GameState) => {
-    gameRef.current = next;
-    setGame(next);
-    setSaved(next);
-  }, []);
-  useEffect(() => {
-    if (game && !viewOnly) {
+
+  const commit = useCallback(
+    (next: GameState) => {
+      let persisted = true;
       try {
-        saveGame(game);
-        if (game.ending) {
-          recordScore(game);
-          const refresh = setTimeout(() => {
-            setScores(loadScores());
-            setUnlocks(loadUnlocks());
-          }, 0);
-          return () => clearTimeout(refresh);
-        }
+        saveGame(next);
       } catch {
-        queueMicrotask(() =>
-          notify('自动存档失败，请从菜单导出存档，避免关闭网页后丢失进度。'),
-        );
+        persisted = false;
+        notify('自动存档失败，请从菜单导出存档，避免关闭网页后丢失进度。');
+      }
+      gameRef.current = next;
+      setGame(next);
+      setSaved(next);
+      return persisted;
+    },
+    [notify],
+  );
+
+  useEffect(() => {
+    if (game?.ending) {
+      try {
+        recordScore(game);
+        const refresh = setTimeout(() => {
+          setScores(loadScores());
+          setUnlocks(loadUnlocks());
+        }, 0);
+        return () => clearTimeout(refresh);
+      } catch {
+        queueMicrotask(() => notify('战绩记录保存失败，可从菜单导出当前存档。'));
       }
     }
-  }, [game, viewOnly, notify]);
-  function boom() {
-    if (muted) return;
-    try {
-      const context = audioRef.current ?? new AudioContext();
-      audioRef.current = context;
-      void context.resume();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(100, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(
-        25,
-        context.currentTime + 0.8,
-      );
-      gain.gain.setValueAtTime(0.16, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 1);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 1);
-    } catch {
-      /* Silent mode remains playable. */
-    }
-  }
+  }, [game, notify]);
+
   const dispatch = useCallback(
     (action: Action) => {
       const current = gameRef.current;
-      if (!current || viewOnly) return false;
+      if (!current) return false;
+      sound.unlock();
       try {
         const next = step(current, action);
         commit(next);
         const fresh = next.reports
           .slice(current.reports.length)
           .filter((r) => !r.rival || r.index >= 65);
+
         if (fresh.length) {
-          setReportGame(next);
           setReport(fresh[0]);
           setReportQueue(fresh.slice(1));
           setBlastKey((k) => k + 1);
-        } else if (next.ending) setModal('ending');
+          setReveal(0);
+        } else {
+          if (action.type === 'endMonth') sound.turn();
+          else if (action.type === 'tech') sound.success();
+          else sound.click();
+          if (next.ending) setModal('ending');
+        }
         return true;
       } catch (e) {
         notify(e instanceof Error ? e.message : '操作失败。');
         return false;
       }
     },
-    [commit, notify, viewOnly],
+    [commit, notify],
   );
+
   useEffect(
     () =>
       registerGameTools(
@@ -390,22 +530,36 @@ export default function Game() {
           if (!dispatch(action)) throw new Error('操作不可用。');
           return gameRef.current!;
         },
+        locale,
       ),
-    [dispatch],
+    [dispatch, locale],
   );
+
   useEffect(() => {
     if (!report) return;
     const reduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)',
     ).matches;
     const timers = Array.from({ length: reduced ? 1 : 7 }, (_, n) =>
-      setTimeout(() => setReveal(reduced ? 6 : n), n * 220),
+      setTimeout(() => {
+        setReveal(reduced ? 6 : n);
+        if (!reduced && n >= 1 && n <= 5) sound.tick(n - 1);
+      }, reduced ? 0 : 420 + n * 190),
     );
     return () => timers.forEach(clearTimeout);
   }, [report, blastKey]);
-  function launch(challenge?: GameState) {
+
+  const handleImpact = useCallback(() => {
+    if (!report) return;
+    sound.blast(report.index);
+    vibrateBlast(report.index);
+  }, [report]);
+
+  function launch(invite?: ChallengeInvite) {
+    sound.unlock();
+    sound.success();
     const chosenSeed =
-      challenge?.seed ??
+      invite?.seed ??
       (mode === 'daily'
         ? dailySeed()
         : seedInput.trim() ||
@@ -414,75 +568,143 @@ export default function Game() {
       chosenSeed,
       company,
       series,
-      challenge ? 'challenge' : mode,
+      invite ? 'challenge' : mode,
+      invite?.origin ?? origin,
+      invite?.pace ?? pace,
     );
     commit(next);
-    setViewOnly(false);
+    setChallenge(invite ?? null);
     setReport(null);
     setReportQueue([]);
-    setReportGame(null);
     setModal(null);
     setTab('overview');
+    setActiveRes(null);
     window.history.replaceState(null, '', window.location.pathname);
   }
+
+  function shuffleOrigin() {
+    sound.unlock();
+    sound.click();
+    const others = ORIGINS.filter((o) => o.id !== origin);
+    const pick = others[Math.floor(Math.random() * others.length)];
+    setOrigin(pick.id);
+  }
+
   function closeReport() {
+    setExportPreview(null);
     if (reportQueue.length) {
       setReport(reportQueue[0]);
       setReportQueue((q) => q.slice(1));
       setBlastKey((k) => k + 1);
+      setReveal(0);
     } else {
       setReport(null);
-      if (game?.ending && !viewOnly) setModal('ending');
+      if (game?.ending) setModal('ending');
     }
   }
+
   function beginResearch() {
     if (!game) return;
+    sound.unlock();
+    sound.click();
     setNewName(`${game.series}-${game.models.length + 1}`);
+    // Sensible default scale based on current cash so beginners don't get stuck on disabled button.
+    setScale(
+      game.resources.cash >= researchCost(game, 'medium') + 20
+        ? 'medium'
+        : 'small',
+    );
     setModal('research');
   }
-  async function shareTask(kind: 'image' | 'share' | 'text' | 'link') {
-    const target = report ? (reportGame ?? game) : game;
-    if (!target) return;
-    setBusy(true);
+
+  async function generateExport(kind: ExportKind) {
+    if (!game) return;
+    if (kind !== 'ending' && !report) return;
+    sound.unlock();
+    sound.click();
+    setBusyLabel(
+      kind === 'gif' || kind === 'sticker'
+        ? tr('正在渲染动图…')
+        : tr('正在生成战报…'),
+    );
+    // Let React paint loading indicator before heavy Canvas/GIF encoding.
+    await new Promise((resolve) => setTimeout(resolve, 30));
     try {
-      if (kind === 'image' && report) {
-        downloadBlob(await reportPNG(target, report), 'nuclear-chair.png');
-        notify('PNG 战报已保存。');
+      let blob: Blob;
+      let filename: string;
+      let title: string;
+      const slug = (report?.name ?? game.company)
+        .toLowerCase()
+        .replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, '-')
+        .slice(0, 24);
+      if (kind === 'gif') {
+        blob = await reportGif(game, report!, locale, variant);
+        filename = `nuclear-chair-${slug}.gif`;
+        title = tr('核爆动图 GIF');
+      } else if (kind === 'sticker') {
+        blob = await reportStickerGif(game, report!, locale, variant);
+        filename = `nuclear-chair-sticker-${slug}.gif`;
+        title = tr('微信表情包');
+      } else if (kind === 'portrait') {
+        blob = await reportPortraitPNG(game, report!, locale, variant);
+        filename = `nuclear-chair-3x4-${slug}.png`;
+        title = tr('小红书 3:4');
+      } else if (kind === 'landscape') {
+        blob = await reportLandscapePNG(game, report!, locale, variant);
+        filename = `nuclear-chair-16x9-${slug}.png`;
+        title = tr('X 横版 16:9');
+      } else {
+        blob = await endingCardPNG(game, locale, variant);
+        filename = `nuclear-chair-ending-${slug}.png`;
+        title = tr('生成结局战报卡');
       }
-      if (kind === 'share' && report) notify(await shareReport(target, report));
-      if (kind === 'text') {
-        await copyText(reportText(target, report ?? undefined));
-        notify('战报文案已复制。');
-      }
-      if (kind === 'link') {
-        await copyText(shareURL(target, undefined, report?.id));
-        notify('完整战报与同种子挑战链接已复制。');
-      }
+      const shareText = `${reportText(game, kind === 'ending' ? undefined : report ?? undefined, locale)}\n${shareURL(game, kind === 'ending' ? undefined : report ?? undefined)}`;
+      const url = URL.createObjectURL(blob);
+      setExportPreview({ kind, blob, url, filename, title, shareText });
+      sound.success();
     } catch (e) {
-      if (!(e instanceof Error && e.name === 'AbortError'))
-        notify(e instanceof Error ? e.message : '分享失败，请尝试保存图片。');
+      notify(e instanceof Error ? e.message : '生成失败，请重试。');
     } finally {
-      setBusy(false);
+      setBusyLabel('');
     }
   }
+
+  async function copyShare(kind: 'text' | 'link') {
+    if (!game) return;
+    try {
+      if (kind === 'text') {
+        await copyText(
+          `${reportText(game, report ?? undefined, locale)}\n${shareURL(game, report ?? undefined)}`,
+        );
+        notify('战报文案与短链接已复制。');
+      } else {
+        await copyText(shareURL(game, report ?? undefined));
+        notify('短挑战链接已复制（可直接发微信 / 小红书 / X）。');
+      }
+      sound.click();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : '复制失败。');
+    }
+  }
+
   async function importSave(file?: File) {
     if (!file) return;
     try {
-      if (file.size > 200000) throw new Error('存档文件过大。');
+      if (file.size > 400000) throw new Error('存档文件过大。');
       const restored = restore(JSON.parse(await file.text()));
-      commit(restored);
-      setViewOnly(false);
+      const persisted = commit(restored);
       setModal(null);
       setReport(null);
       setReportQueue([]);
       setTab('overview');
       window.history.replaceState(null, '', window.location.pathname);
-      notify('存档已恢复。');
+      if (persisted) notify('存档已恢复。');
     } catch (e) {
-      notify(e instanceof Error ? e.message : '存档无效。');
+      notify(e instanceof Error ? e.message : '存档无效或版本不兼容。');
     }
     if (inputRef.current) inputRef.current.value = '';
   }
+
   const hiddenInput = (
     <input
       ref={inputRef}
@@ -492,277 +714,795 @@ export default function Game() {
       onChange={(e) => void importSave(e.target.files?.[0])}
     />
   );
+
   const toastView = toast ? (
     <output className="toast" aria-live="polite">
-      <span>{toast}</span>
-      <button onClick={() => setToast('')} aria-label="关闭提示">
+      <span>
+        {toast
+          .split('\n')
+          .map((message) => tr(message))
+          .join('\n')}
+      </span>
+      <button
+        type="button"
+        onClick={() => setToast('')}
+        aria-label={tr('关闭提示')}
+      >
         <X size={16} />
       </button>
     </output>
   ) : null;
-  if (!game)
-    return (
-      <main className="start-screen">
-        {hiddenInput}
-        <header className="brand">
-          <Armchair size={29} />
-          <b>
-            核椅 <small>NUCLEAR CHAIR</small>
-          </b>
-          <span>AI 公司生存实验 / 01</span>
-          <button
-            className="icon-button"
-            aria-label="玩法说明"
-            onClick={() => setModal('help')}
-          >
-            <CircleHelp size={21} />
-          </button>
-        </header>
-        <section className="start-layout">
-          <div>
-            <div className="eyebrow">
-              <span className="live-dot" /> 董事会正在等待下一位 CEO
-            </div>
-            <h1>
-              请坐。
-              <br />
-              下一场<span>核爆，</span>
-              <br />
-              由你发布。
-            </h1>
-            <p>
-              烧钱，训练大模型，把对手炸回椅子里。
-              <br />
-              你有 24 个月，证明 AGI 真的只差六个月。
-            </p>
-            <form
-              className="founder-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                launch();
+
+  const previewModal = (
+    <ModalBox
+      open={!!exportPreview}
+      onClose={() => setExportPreview(null)}
+      title={exportPreview?.title ?? ''}
+      description={
+        inApp
+          ? tr('长按上方图片保存或转发给好友')
+          : tr(
+              '手机 / 微信 / 小红书用户可直接长按图片保存，电脑端可点击下方下载。',
+            )
+      }
+    >
+      {exportPreview && (
+        <div className="export-preview-box">
+          <div className="export-img-wrap">
+            <img
+              src={exportPreview.url}
+              alt={exportPreview.title}
+              className="export-preview-img"
+            />
+          </div>
+          <p className={`export-tip ${inApp ? 'highlight' : ''}`}>
+            👆{' '}
+            {locale === 'zh'
+              ? exportPreview.kind === 'sticker'
+                ? '微信里长按动图 → 发送给朋友 → 长按添加到表情包！'
+                : '长按图片即可保存到相册 / 直接转发给好友'
+              : 'Long-press the image to save to photos or share directly.'}
+          </p>
+          <div className="export-preview-actions">
+            <button
+              type="button"
+              className="primary compact"
+              onClick={() => {
+                downloadBlob(exportPreview.blob, exportPreview.filename);
+                notify(
+                  locale === 'zh'
+                    ? `已保存 ${exportPreview.filename}`
+                    : `Saved ${exportPreview.filename}`,
+                );
               }}
             >
-              <div className="form-pair">
-                <label>
-                  公司名称
-                  <input
-                    aria-label="公司名称"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    maxLength={20}
-                    required
-                  />
-                </label>
-                <label>
-                  模型系列
-                  <input
-                    aria-label="模型系列"
-                    value={series}
-                    onChange={(e) => setSeries(e.target.value)}
-                    maxLength={18}
-                    required
-                  />
-                </label>
-              </div>
-              <Choices
-                label="游戏模式"
-                value={mode}
-                onChange={(v) => setMode(v as 'daily' | 'free')}
-                options={[
-                  {
-                    value: 'daily',
-                    name: '每日行业线',
-                    description: dailySeed().slice(6) + ' · UTC',
-                  },
-                  {
-                    value: 'free',
-                    name: '自由创业',
-                    description: '随机或自定义行业线',
-                  },
-                ]}
-              />
-              {mode === 'free' && (
-                <label>
-                  行业种子（留空随机）
-                  <input
-                    value={seedInput}
-                    maxLength={100}
-                    onChange={(e) => setSeedInput(e.target.value)}
-                    placeholder="例如：my-first-company"
-                  />
-                </label>
-              )}
-              <button className="primary" disabled={!loaded}>
-                创办 AI 公司 <ArrowRight size={20} />
-              </button>
-            </form>
-            {saved && !saved.ending && (
+              <Download size={16} />
+              {tr('下载文件')}
+            </button>
+            {typeof navigator !== 'undefined' && 'share' in navigator && (
               <button
-                className="resume-button"
+                type="button"
+                className="secondary"
                 onClick={() => {
-                  commit(saved);
-                  setViewOnly(false);
+                  void nativeShareBlob(
+                    exportPreview.blob,
+                    exportPreview.filename,
+                    exportPreview.shareText,
+                    GAME_TITLE[locale],
+                  ).then((shared) => {
+                    if (shared) notify('已打开系统分享');
+                    else {
+                      downloadBlob(exportPreview.blob, exportPreview.filename);
+                      notify('当前浏览器不支持直接分享文件，已触发下载或请长按存图。');
+                    }
+                  });
                 }}
               >
-                <Play size={15} /> 继续 {saved.company} · 第 {saved.month} 月{' '}
-                <ChevronRight size={16} />
+                <Share2 size={16} />
+                {tr('系统分享')}
               </button>
             )}
-            <div className="start-facts">
-              24 个回合 · 4 家死对头 · 1 把保不住的椅子
-            </div>
             <button
-              className="text-button"
-              onClick={() => inputRef.current?.click()}
+              type="button"
+              className="secondary"
+              onClick={() => {
+                void copyText(exportPreview.shareText).then(() =>
+                  notify('配文与短挑战链接已复制。'),
+                );
+              }}
             >
-              导入存档
+              <Copy size={16} />
+              {tr('复制战报文案')}
             </button>
           </div>
-          <div className="start-art game-art">
-            <div className="art-label">
-              CEO SEAT / OCCUPIED <ArrowUpRight size={18} />
+          <small className="export-size">
+            {(exportPreview.blob.size / 1024).toFixed(0)} KB ·{' '}
+            {exportPreview.blob.type === 'image/gif' ? 'GIF89a 动图' : 'PNG 高清'}
+          </small>
+        </div>
+      )}
+    </ModalBox>
+  );
+
+  if (!loaded)
+    return (
+      <main className="start-screen">
+        <div className="empty-state">
+          <Armchair size={48} aria-hidden="true" />
+          <p>
+            <output aria-live="polite">{tr('正在读取本地进度…')}</output>
+          </p>
+        </div>
+      </main>
+    );
+
+  // ═══════════════════════════════════════════════════════
+  //  TITLE SCREEN (Instant 1-screen mobile & PC onboarding)
+  // ═══════════════════════════════════════════════════════
+  if (!game) {
+    const selectedOrigin = originById(origin);
+    return (
+      <main className="start-screen start-v3" data-origin={origin}>
+        {hiddenInput}
+        <header className="brand">
+          <LanguageSwitch />
+          <Armchair size={29} />
+          <b aria-label={GAME_TITLE[locale]}>
+            {locale === 'zh' ? '核椅畏' : 'NUCLEAR CHAIR'}
+            <small>{locale === 'zh' ? 'AI大亨模拟器' : 'An AGI Odyssey'}</small>
+          </b>
+          <span>2022 → 2032</span>
+          <button
+            type="button"
+            className="icon-button start-help-btn"
+            aria-label={tr('玩法说明')}
+            onClick={() => setModal('help')}
+          >
+            <CircleHelp size={20} />
+          </button>
+        </header>
+
+        {challenge && (
+          <section className="challenge-banner" aria-label={tr('来自朋友的战书')}>
+            <div className="challenge-banner-text">
+              <span className="challenge-pill">
+                <Swords size={15} />
+                {tr('来自朋友的战书')}
+              </span>
+              <strong>
+                {locale === 'zh'
+                  ? `${challenge.challenger || '某位 CEO'} 的 ${challenge.modelName || '模型'} 炸出了 ${challenge.targetTons > 0 ? formatYield(challenge.targetTons, locale) : '核弹'}！`
+                  : `${challenge.challenger || 'A rival'} blasted ${challenge.targetTons > 0 ? formatYield(challenge.targetTons, locale) : 'a nuke'} with ${challenge.modelName || 'their model'}!`}
+              </strong>
+              <small>
+                {tr(originById(challenge.origin).name)} ·{' '}
+                {tr(PACES[challenge.pace].name)} · {tr('种子')} {challenge.seed}
+              </small>
             </div>
-            <Scene intensity={60} variant={variant} />
+            <button
+              type="button"
+              className="primary compact"
+              onClick={() => launch(challenge)}
+            >
+              {tr('接受同种子挑战')}
+              <ArrowRight size={17} />
+            </button>
+          </section>
+        )}
+
+        <section className="hero-v3">
+          <div className="hero-copy">
+            <div className="eyebrow">
+              <span className="live-dot" />
+              2022–2032 · {tr('10 年 AI 研发物语')}
+            </div>
+            <h1>
+              {tr('请坐。')}
+              <br />
+              {tr('下一场')}
+              <span>{tr('AI核爆，')}</span>
+              {tr('由你发布。')}
+            </h1>
+            <p className="hero-sub">
+              {locale === 'zh'
+                ? '烧钱训模型，把对手炸回椅子里，一键导出核椅瘫坐 GIF 表情包。'
+                : 'Burn cash, ship frontier models, blast rival CEOs back into their chairs, and export pixel GIF memes.'}
+            </p>
+
+            {/* Quick Pace Toggle right on first screen */}
+            <fieldset className="pace-toggle">
+              <legend className="sr-only">{tr('选择游戏节奏')}</legend>
+              {(['standard', 'epic'] as Pace[]).map((pid) => {
+                const cfg = PACES[pid];
+                const active = pace === pid;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    aria-pressed={active}
+                    className={`pace-btn ${active ? 'active' : ''}`}
+                    onClick={() => {
+                      sound.unlock();
+                      sound.click();
+                      setPace(pid);
+                    }}
+                  >
+                    <b>
+                      {pid === 'standard' ? '⚡ ' : '🏛️ '}
+                      {tr(cfg.name)}
+                    </b>
+                    <small>{tr(cfg.shortName)}</small>
+                  </button>
+                );
+              })}
+            </fieldset>
+
+            {/* Instant 1-tap Launch */}
+            <div className="hero-cta-row">
+              <button
+                type="button"
+                className="primary hero-launch-btn"
+                onClick={() => launch()}
+              >
+                {tr('立刻就座')} · {tr(selectedOrigin.name)}
+                <ArrowRight size={20} />
+              </button>
+              <button
+                type="button"
+                className="secondary hero-shuffle-btn"
+                onClick={shuffleOrigin}
+                title={tr('换个起源')}
+              >
+                <Dices size={18} />
+                <span>{tr('换个起源')}</span>
+              </button>
+            </div>
+
+            <div className="founder-save-actions">
+              {saved && !saved.ending && (
+                <button
+                  type="button"
+                  className="resume-button"
+                  onClick={() => {
+                    commit(saved);
+                  }}
+                >
+                  <Play size={15} />
+                  {locale === 'zh'
+                    ? `继续 ${saved.company} · ${gameDateLabel(saved)}`
+                    : `Resume ${saved.company} · ${gameDateLabel(saved)}`}
+                  <ChevronRight size={16} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="text-button setup-toggle-btn"
+                onClick={() => setShowSetup((v) => !v)}
+              >
+                <SlidersHorizontal size={14} />
+                {showSetup ? tr('收起定制') : tr('定制公司与起源')}
+                <ChevronDown
+                  size={14}
+                  className={showSetup ? 'rotated' : ''}
+                />
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => inputRef.current?.click()}
+              >
+                {tr('导入存档')}
+              </button>
+            </div>
+          </div>
+
+          {/* LIVE animated showcase visible on BOTH mobile & PC! */}
+          <div className="start-art game-art hero-art-v3">
+            <div className="art-label">
+              <span>LIVE · {tr('核椅监测台')}</span>
+              <span className="seat-badge">
+                {'★'.repeat(selectedOrigin.difficulty)} {tr(selectedOrigin.name)}
+              </span>
+            </div>
+            <NuclearChairCanvas
+              showcase
+              origin={origin}
+              variant={variant}
+              ariaLabel={tr('原创 CEO 瘫坐在办公椅上，窗外升起夸张蘑菇云')}
+            />
             <div className="art-bottom">
               <span>
-                模型正在训练。
+                {locale === 'zh' ? '小红书 · X · 微信' : 'GIF · Sticker · 3:4 · 16:9'}
                 <br />
-                <b>坐姿暂时稳定。</b>
+                <b>
+                  {locale === 'zh'
+                    ? '支持真 GIF 动图 & 表情包'
+                    : 'Real pixel GIF & meme exports'}
+                </b>
               </span>
-              <span className="seat-number">NO. 001</span>
+              <span className="seat-number">2022→2032</span>
             </div>
           </div>
         </section>
+
+        <form
+          className={`founder-form company-customization setup-panel-v3 ${showSetup ? 'open' : ''}`}
+          aria-labelledby="company-customization-title"
+          onSubmit={(e) => {
+            e.preventDefault();
+            launch();
+          }}
+        >
+          <div className="customization-heading">
+            <div>
+              <h2 id="company-customization-title">{tr('公司定制')}</h2>
+              <p>{tr('给公司取个名字，选一个改变行业的起点。')}</p>
+            </div>
+            <span className="calendar-badge">
+              {START_DATE.replace(/-/g, '.')} → {END_DATE.replace(/-/g, '.')}
+              <br />
+              {tr(PACES[pace].name)} · {tr(PACES[pace].shortName)}
+            </span>
+          </div>
+          <div className="form-pair">
+            <label>
+              {tr('公司名称')}
+              <input
+                aria-label={tr('公司名称')}
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                maxLength={20}
+                required
+              />
+            </label>
+            <label>
+              {tr('模型系列')}
+              <input
+                aria-label={tr('模型系列')}
+                value={series}
+                onChange={(e) => setSeries(e.target.value)}
+                maxLength={18}
+                required
+              />
+            </label>
+          </div>
+          <OriginPicker value={origin} onChange={setOrigin} />
+          <section className="industry-setup" aria-labelledby="industry-title">
+            <h3 id="industry-title">{tr('选择行业线')}</h3>
+            <Choices
+              label={tr('游戏模式')}
+              value={mode}
+              onChange={(v) => setMode(v as 'daily' | 'free')}
+              options={[
+                {
+                  value: 'daily',
+                  name: tr('每日行业线'),
+                  description: `${tr('当天共用一个行业种子')} · ${dailySeed().slice(6)} UTC`,
+                },
+                {
+                  value: 'free',
+                  name: tr('自由创业'),
+                  description: tr('每局随机，也可输入固定种子'),
+                },
+              ]}
+            />
+            {mode === 'free' && (
+              <label>
+                {tr('行业种子（留空随机）')}
+                <input
+                  value={seedInput}
+                  maxLength={100}
+                  onChange={(e) => setSeedInput(e.target.value)}
+                  placeholder={tr('例如：my-first-company')}
+                />
+              </label>
+            )}
+          </section>
+          <button type="submit" className="primary">
+            {tr('以 {0} 起步', [tr(selectedOrigin.name)])} · {tr(PACES[pace].name)}
+            <ArrowRight size={20} />
+          </button>
+        </form>
+
         {!!scores.length && (
           <section className="local-records">
             <div>
               <Trophy size={18} />
-              <h2>这台设备的椅吨纪录</h2>
-              <small>本地记录 · 无全球排名</small>
+              <h2>{tr('这台设备的核爆纪录')}</h2>
+              <small>{tr('本地记录 · 无全球排名')}</small>
             </div>
             {scores.slice(0, 3).map((entry, i) => (
               <article key={entry.key}>
                 <span>0{i + 1}</span>
                 <b>{entry.company}</b>
                 <small>
-                  {ENDINGS[entry.ending as keyof typeof ENDINGS]?.title}
+                  {tr(PACES[entry.pace].name)} ·{' '}
+                  {tr(
+                    ENDINGS[entry.ending as keyof typeof ENDINGS]?.title ?? '',
+                  )}
                 </small>
-                <strong>
-                  {entry.tons} <small>椅吨</small>
-                </strong>
+                <strong>{formatYield(entry.tons, locale)}</strong>
               </article>
             ))}
           </section>
         )}
+
         <footer>
-          虚构公司，真实烧钱感。<span>AGI 距离我们仍然还有六个月。</span>
+          {tr('虚构公司，真实烧钱感。')}
+          <span>{tr('AGI 距离我们仍然还有六个月。')}</span>
         </footer>
         <Help open={modal === 'help'} close={() => setModal(null)} />
         {toastView}
       </main>
     );
+  }
 
+  // ═══════════════════════════════════════════════════════
+  //  IN-GAME CONSOLE (Desktop 2-col + Mobile 100dvh Shell)
+  // ═══════════════════════════════════════════════════════
   const s = game;
+  const cfg = PACES[s.pace];
   const f = finances(s);
+  const netCash = f.revenue - f.expense;
   const p = s.project;
+  const pPct = p ? Math.floor((p.work / p.required) * 100) : 0;
   const currentModel = s.models.at(-1);
-  const event = EVENTS.find((e) => e.id === s.eventId);
+  const rawEvent = currentEvent(s);
+  const event = localizeContent(
+    rawEvent
+      ? {
+          ...rawEvent,
+          choices: rawEvent.choices.map((_, i) =>
+            effectiveChoice(s, rawEvent, i),
+          ),
+        }
+      : undefined,
+    tr,
+  );
   const preview = projectedScores(s);
-  const isLocked = viewOnly || !!s.ending;
+  const isLocked = !!s.ending;
   const act = (action: Action) => dispatch(action);
   const startAction: Action = { type: 'start', name: newName, scale, focus };
   const disabledStart = disabledReason(s, startAction);
   const disabledRelease = disabledReason(s, { type: 'release', policy });
-  const allReports = s.reports.filter((r) => !r.rival);
-  const ending = s.ending ? ENDINGS[s.ending] : null;
+  const playerReports = s.reports.filter((r) => !r.rival);
+  const ending = localizeContent(endingFor(s), tr);
+  const rec = recommendedAction(s, f);
+  const unit = turnUnit(s.pace, locale);
+  const nextTurnText =
+    locale === 'zh'
+      ? s.ap > 0
+        ? `结束本${cfg.unitZh}`
+        : `进入下${cfg.unitZh}`
+      : s.ap > 0
+        ? `End ${cfg.unitEn}${s.month}`
+        : `Next ${s.pace === 'standard' ? 'Qtr' : 'Mo'}`;
+
+  const resourceItems: {
+    id: Resource;
+    label: string;
+    value: string;
+    short: string;
+    icon: typeof Banknote;
+    hint: string;
+    badge?: string;
+    danger?: boolean;
+  }[] = [
+    {
+      id: 'cash',
+      label: tr('现金'),
+      value: money(s.resources.cash),
+      short: moneyShort(s.resources.cash),
+      badge: `${netCash >= 0 ? '+' : ''}${Math.round(netCash)}`,
+      icon: Banknote,
+      hint:
+        locale === 'zh'
+          ? `本${cfg.unitZh}预计净现金流 ${signed(netCash)}M（收入 ${f.revenue.toFixed(0)} / 支出 ${f.expense.toFixed(0)}）`
+          : `Est. net ${signed(netCash)}M (${f.revenue.toFixed(0)} in / ${f.expense.toFixed(0)} out)`,
+      danger: s.resources.cash < f.expense * 2,
+    },
+    {
+      id: 'compute',
+      label: tr('算力'),
+      value: s.resources.compute.toFixed(0),
+      short: s.resources.compute.toFixed(0),
+      icon: Cpu,
+      hint: tr('服务负载 {0} / {1}', [
+        f.load.toFixed(0),
+        f.capacity.toFixed(0),
+      ]),
+      danger: f.load > f.capacity,
+    },
+    {
+      id: 'talent',
+      label: tr('人才'),
+      value: s.resources.talent.toFixed(0),
+      short: s.resources.talent.toFixed(0),
+      icon: Users,
+      hint:
+        locale === 'zh'
+          ? `研发推进 ${researchSpeed(s).toFixed(0)} / ${cfg.unitZh}`
+          : `R&D speed ${researchSpeed(s).toFixed(0)} / turn`,
+    },
+    {
+      id: 'hype',
+      label: tr('热度'),
+      value: s.resources.hype.toFixed(0),
+      short: s.resources.hype.toFixed(0),
+      icon: Flame,
+      hint:
+        s.resources.hype >= 70
+          ? tr('全网正在等你发布')
+          : locale === 'zh'
+            ? `每${cfg.unitZh}自然衰减 ${cfg.hypeDecay}`
+            : `Decays ${cfg.hypeDecay} per turn`,
+    },
+    {
+      id: 'trust',
+      label: tr('信任'),
+      value: s.resources.trust.toFixed(0),
+      short: s.resources.trust.toFixed(0),
+      icon: ShieldCheck,
+      hint:
+        s.resources.trust >= 65
+          ? tr('企业客户愿意听你讲')
+          : tr('安全测试可以提升'),
+      danger: s.resources.trust < 25,
+    },
+  ];
+
+  const renderActionsSection = () => {
+    const groups: { id: 'rd' | 'biz'; label: string }[] = [
+      { id: 'rd', label: tr('研发与基建') },
+      { id: 'biz', label: tr('商业与口碑') },
+    ];
+    return (
+      <section className="action-panel">
+        <div className="section-title">
+          <h2>{tr('今天，CEO 做什么？')}</h2>
+          <span>{s.ap}/2 AP</span>
+        </div>
+        {groups.map((grp) => (
+          <div className="action-group" key={grp.id}>
+            <div className="action-group-label">{grp.label}</div>
+            <div className="action-grid">
+              {(Object.keys(ACTIONS) as SimpleAction[])
+                .filter((k) => k !== 'eval' && ACTIONS[k].group === grp.id)
+                .map((key) => {
+                  const a = localizeContent(ACTIONS[key], tr);
+                  const Icon = actionIcons[key];
+                  const reason = disabledReason(s, {
+                    type: 'act',
+                    action: key,
+                  });
+                  const isRec = !reason && rec?.key === key;
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      className={`action-card ${isRec ? (rec.urgent ? 'rec-urgent' : 'rec-tip') : ''}`}
+                      disabled={isLocked || !!reason}
+                      title={reason ? tr(reason) : a.description}
+                      onClick={() => act({ type: 'act', action: key })}
+                    >
+                      {isRec && (
+                        <span className="action-rec-badge">
+                          {rec.urgent ? tr('紧急') : tr('推荐')}
+                        </span>
+                      )}
+                      <div>
+                        <Icon size={18} />
+                        <span>
+                          {key === 'finance'
+                            ? `+${Math.round((55 + s.resources.hype * 0.6) * (s.origin === 'hacker' && !s.originState.formalized ? 0.55 : 1))}M`
+                            : `$${actionCost(s, key)}M`}
+                        </span>
+                      </div>
+                      <b>{a.name}</b>
+                      <small>{a.description}</small>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  };
+
+  const renderEventBody = (closeOnPick = false) =>
+    event && !s.eventResolved ? (
+      <div className="event-choices">
+        {event.choices.map((c, i) => (
+          <button
+            type="button"
+            key={c.text}
+            disabled={
+              isLocked || !!disabledReason(s, { type: 'event', choice: i })
+            }
+            onClick={() => {
+              if (act({ type: 'event', choice: i }) && closeOnPick) {
+                setModal(null);
+              }
+            }}
+          >
+            <span>
+              <b>{String.fromCharCode(65 + i)}.</b> {c.text}
+            </span>
+            <small>{c.detail}</small>
+            <ArrowUpRight size={17} />
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+  const activeResObj = activeRes
+    ? resourceItems.find((x) => x.id === activeRes)
+    : null;
+
+  const activeComments = report
+    ? generateComments(report, locale, victimDisplayName(report, s, locale))
+    : [];
+
   return (
-    <div className="game-shell">
+    <div className="game-shell shell-v3" data-origin={s.origin}>
       {hiddenInput}
+
+      {/* ── Sticky Header (Compact on mobile, rich on desktop) ── */}
       <header className="game-header">
-        <button className="brand brand-button" onClick={() => setModal('menu')}>
-          <Armchair size={29} />
-          <b>
-            核椅 <small>NUCLEAR CHAIR</small>
+        <button
+          type="button"
+          className="brand brand-button"
+          onClick={() => setModal('menu')}
+        >
+          <Armchair size={26} />
+          <b aria-label={GAME_TITLE[locale]}>
+            {locale === 'zh' ? '核椅畏' : 'NUCLEAR CHAIR'}
+            <small>
+              {locale === 'zh' ? 'AI大亨模拟器' : 'An AGI Odyssey'}
+            </small>
           </b>
         </button>
+
+        <div className="mobile-date-pill">
+          <b>{gameDateLabel(s)}</b>
+          <span>
+            {turnTag(s.month, s.pace)}/{duration(s)}
+          </span>
+        </div>
+
         <div className="company-label">
           <span className="live-dot" />
           {s.company}
-          <small>CEO 控制台</small>
+          <small>
+            {tr(PACES[s.pace].name)} · {tr(originById(s.origin).name)}
+          </small>
         </div>
+
         <div className="header-right">
+          <LanguageSwitch />
           <span className="seed-label">
-            {s.mode === 'daily' ? '每日行业线' : '行业线'} /{' '}
+            {s.mode === 'daily' ? tr('每日行业线') : tr('行业线')} /{' '}
             {s.seed.replace('daily-', '')}
           </span>
           <button
+            type="button"
             className="icon-button"
-            title={muted ? '开启音效' : '静音'}
-            aria-label={muted ? '开启音效' : '静音'}
+            title={muted ? tr('开启音效') : tr('静音')}
+            aria-label={muted ? tr('开启音效') : tr('静音')}
             onClick={() => {
-              setMuted(!muted);
-              if (muted) {
-                try {
-                  audioRef.current ??= new AudioContext();
-                  void audioRef.current.resume();
-                } catch {}
+              const next = !muted;
+              setMuted(next);
+              sound.muted = next;
+              if (!next) {
+                sound.unlock();
+                sound.click();
               }
             }}
           >
             {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </button>
           <button
+            type="button"
             className="icon-button"
-            aria-label="玩法说明"
+            aria-label={tr('玩法说明')}
             onClick={() => setModal('help')}
           >
-            <CircleHelp size={20} />
+            <CircleHelp size={19} />
           </button>
           <button
+            type="button"
             className="icon-button"
-            aria-label="存档与菜单"
+            aria-label={tr('存档与菜单')}
             onClick={() => setModal('menu')}
           >
-            <Save size={19} />
+            <Save size={18} />
           </button>
         </div>
       </header>
-      {viewOnly && (
-        <div className="shared-banner">
-          <div>
-            <BookOpen size={19} />
-            <b>{s.company} 的完整战报</b>
-            <span>
-              第 {s.month} 月 · {s.history.length} 次决策 · 最高 {s.maxTons}{' '}
-              椅吨
+
+      {/* ── Mobile Sticky Compact 5-Resource Strip ── */}
+      <div className="mobile-hud-strip" aria-label={tr('核心资源')}>
+        {resourceItems.map((r) => (
+          <button
+            type="button"
+            key={r.id}
+            className={`hud-pill res-${r.id} ${r.danger ? 'danger' : ''} ${activeRes === r.id ? 'active' : ''}`}
+            onClick={() => setActiveRes((cur) => (cur === r.id ? null : r.id))}
+          >
+            <span className="hud-pill-top">
+              <r.icon size={12} />
+              {r.label}
             </span>
-          </div>
-          <button className="primary compact" onClick={() => launch(s)}>
-            挑战同一条行业线 <ArrowRight size={16} />
+            <strong>{r.short}</strong>
+            {r.badge && (
+              <em className={netCash < 0 ? 'neg' : 'pos'}>{r.badge}</em>
+            )}
           </button>
+        ))}
+      </div>
+      {activeResObj && (
+        <output className="mobile-hud-detail" aria-live="polite">
+          <span>
+            <b>{activeResObj.label}</b>：{activeResObj.value} ·{' '}
+            {activeResObj.hint}
+          </span>
+          <button
+            type="button"
+            aria-label={tr('关闭提示')}
+            onClick={() => setActiveRes(null)}
+          >
+            <X size={14} />
+          </button>
+        </output>
+      )}
+
+      {challenge && challenge.targetTons > 0 && !s.ending && (
+        <div className="shared-banner challenge-active-bar">
+          <span>
+            <Swords size={15} />
+            {locale === 'zh'
+              ? `挑战目标：超越 ${challenge.challenger || '朋友'} 的 ${formatYield(challenge.targetTons, locale)}（当前最高 ${formatYield(s.maxTons, locale)}）`
+              : `Target: beat ${formatYield(challenge.targetTons, locale)} (yours: ${formatYield(s.maxTons, locale)})`}
+          </span>
+          {s.maxTons > challenge.targetTons && (
+            <strong className="challenge-cleared">
+              🎉 {locale === 'zh' ? '已反超！' : 'BEATEN!'}
+            </strong>
+          )}
         </div>
       )}
+
       <main className="dashboard">
-        <section className="month-heading">
+        {/* Desktop Month Heading (hidden on narrow mobile since sticky HUD + dock handle it) */}
+        <section className="month-heading desktop-only-heading">
           <div>
             <div className="eyebrow">
-              {s.ending ? '本轮创业已落幕' : 'THE NEXT BIG THING IS TRAINING'}
+              {s.ending ? tr('本轮创业已落幕') : tr('下一颗大的，正在训练')}
             </div>
             <h1>
               {s.ending ? (
                 ending?.title
               ) : (
                 <>
-                  第 <span>{String(s.month).padStart(2, '0')}</span> 个月
-                  <span className="month-total"> / 24</span>
+                  {locale === 'zh' ? '第 ' : `${cfg.unitEn} `}
+                  <span>{String(s.month).padStart(2, '0')}</span>
+                  {locale === 'zh' ? ` ${cfg.unitZh}` : ''}
+                  <span className="month-total"> / {duration(s)}</span>
                 </>
               )}
             </h1>
-            <p>{s.ending ? ending?.quote : s.environment.label}</p>
+            <div className="campaign-date">
+              <time>{gameDateLabel(s)}</time>
+              <span> → 2032</span>
+              <b>{tr(cfg.name)}</b>
+              <b>{tr(originById(s.origin).name)}</b>
+            </div>
+            <p>{s.ending ? ending?.quote : tr(s.environment.label)}</p>
           </div>
           <div className="month-controls">
             <div className="ap">
-              <span>本月行动</span>
+              <span>{tr('本月行动')}</span>
               {[0, 1].map((i) => (
                 <span
                   key={i}
@@ -774,71 +1514,51 @@ export default function Game() {
               <b>{s.ap}/2</b>
             </div>
             {s.ending ? (
-              <button className="primary" onClick={() => setModal('ending')}>
-                查看最终成绩 <Trophy size={18} />
+              <button
+                type="button"
+                className="primary"
+                onClick={() => setModal('ending')}
+              >
+                {tr('查看最终成绩')}
+                <Trophy size={18} />
+              </button>
+            ) : !s.eventResolved ? (
+              <button
+                type="button"
+                className="primary event-pulse-btn"
+                onClick={() => setModal('event')}
+              >
+                {tr('处理本回合事件')}
+                <ArrowRight size={18} />
               </button>
             ) : (
               <button
+                type="button"
                 className="primary"
-                disabled={viewOnly || !s.eventResolved}
-                onClick={() => {
-                  boom();
-                  act({ type: 'endMonth' });
-                }}
+                onClick={() => act({ type: 'endMonth' })}
               >
-                {s.ap > 0 ? '结束本月' : '进入下个月'} <ArrowRight size={19} />
+                {nextTurnText}
+                <ArrowRight size={19} />
               </button>
             )}
             <small>
               {!s.eventResolved
-                ? '先处理下面的本月事件'
+                ? tr('先处理本回合新闻事件，再推进时间。')
                 : s.ap > 0
-                  ? '未使用的行动点不会结转'
-                  : '研发、收支和对手将在月末结算'}
+                  ? tr('未使用的行动点不会结转')
+                  : tr('研发、收支和对手将在月末结算')}
             </small>
           </div>
         </section>
-        <section className="resource-grid" aria-label="核心资源">
-          {[
-            {
-              label: '现金',
-              value: money(s.resources.cash),
-              icon: Banknote,
-              hint: `月度预计 ${signed(f.revenue - f.expense)}M`,
-              danger: s.resources.cash < f.expense * 2,
-            },
-            {
-              label: '算力',
-              value: s.resources.compute.toFixed(0),
-              icon: Cpu,
-              hint: `服务负载 ${f.load.toFixed(0)} / ${f.capacity.toFixed(0)}`,
-              danger: f.load > f.capacity,
-            },
-            {
-              label: '人才',
-              value: s.resources.talent.toFixed(0),
-              icon: Users,
-              hint: `研发推进 ${researchSpeed(s).toFixed(0)} / 月`,
-            },
-            {
-              label: '热度',
-              value: s.resources.hype.toFixed(0),
-              icon: Flame,
-              hint:
-                s.resources.hype >= 70 ? '全网正在等你发布' : '每月自然衰减 3',
-            },
-            {
-              label: '信任',
-              value: s.resources.trust.toFixed(0),
-              icon: ShieldCheck,
-              hint:
-                s.resources.trust >= 65
-                  ? '企业客户愿意听你讲'
-                  : '安全测试可以提升',
-            },
-          ].map((r) => (
+
+        {/* Desktop 5-Resource Cards */}
+        <section
+          className="resource-grid desktop-only-resources"
+          aria-label={tr('核心资源')}
+        >
+          {resourceItems.map((r) => (
             <article
-              key={r.label}
+              key={r.id}
               className={`resource ${r.danger ? 'danger' : ''}`}
             >
               <div>
@@ -850,106 +1570,181 @@ export default function Game() {
             </article>
           ))}
         </section>
+
         <Tabs
           className="game-tabs"
           value={tab}
-          onValueChange={(v) => setTab(String(v))}
+          onValueChange={(v) => {
+            sound.unlock();
+            sound.click();
+            setTab(String(v));
+          }}
         >
-          <TabsList className="main-tabs" variant="line">
+          <TabsList className="main-tabs desktop-tabs" variant="line">
             <TabsTrigger value="overview">
               <Layers />
-              经营总览
+              {tr('经营总览')}
             </TabsTrigger>
             <TabsTrigger value="research">
               <FlaskConical />
-              研究室 <span>{s.technologies.length}/15</span>
+              {tr('研究室')}
+              <span>
+                {s.technologies.length}/{TECHS.length}
+              </span>
             </TabsTrigger>
             <TabsTrigger value="market">
               <Globe />
-              市场情报
+              {tr('市场情报')}
             </TabsTrigger>
             <TabsTrigger value="reports">
               <Radio />
-              发布档案 <span>{allReports.length}</span>
+              {tr('发布档案')}
+              <span>{playerReports.length}</span>
             </TabsTrigger>
           </TabsList>
+
+          {/* ── OVERVIEW TAB ── */}
           <TabsContent value="overview">
             <div className="dashboard-grid">
               <div className="main-column">
+                {/* Inline urgent Event Card RIGHT at top when unresolved! */}
+                {event && !s.eventResolved && (
+                  <section className="event-card">
+                    <div className="section-kicker">
+                      <span className="event-badge">{tr('本月事件')}</span>
+                      <span>
+                        {event.category} {tr('/ 不消耗行动点')}
+                      </span>
+                    </div>
+                    <h2>{event.title}</h2>
+                    <p>{event.body}</p>
+                    {renderEventBody(false)}
+                  </section>
+                )}
+
+                {/* Living Kairosoft-style Pixel Office Stage (ALWAYS visible!) */}
+                <section className="office-card live-stage-card">
+                  <div className="office-stage-wrap">
+                    <NuclearChairCanvas
+                      intensity={0}
+                      actorId="player"
+                      variant={variant}
+                      origin={s.origin}
+                      training={!!p}
+                      trainingPct={pPct}
+                      crowd={Math.min(3, Math.floor(s.resources.talent / 12))}
+                      ariaLabel={tr('CEO 坐在办公室内，模型正在训练')}
+                    />
+                    <span className="stage-env-tag">
+                      {tr(s.environment.label)}
+                    </span>
+                  </div>
+                  <div className="office-stage-meta">
+                    <span className="section-kicker">{tr('CEO 实况')}</span>
+                    <h3>
+                      {p
+                        ? locale === 'zh'
+                          ? `${p.name} 训练中 (${pPct}%)`
+                          : `${p.name} training (${pPct}%)`
+                        : s.ap
+                          ? tr('你还有时间做个决定。')
+                          : tr('今天的愿景额度已用完。')}
+                    </h3>
+                    <p>
+                      {s.models.length
+                        ? tr('模型在替你赚钱，也在替你交电费。')
+                        : tr('公司还没有产品。椅子倒是很舒服。')}
+                    </p>
+                    <div className="stage-quick-stats">
+                      <span>
+                        🪑 {tr('耐心')} <b>{Math.round(s.patience)}</b>
+                      </span>
+                      <span>
+                        📊 {tr('份额')} <b>{share(s).toFixed(1)}%</b>
+                      </span>
+                      <span>
+                        📦 {tr('产品')} <b>{Math.round(s.product)}</b>
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Primary Model R&D Panel */}
                 <section className="research-panel">
                   <div className="panel-heading">
                     <span>
                       <span className="live-dot" />
-                      {p ? 'TRAINING IN PROGRESS' : 'RESEARCH & DEVELOPMENT'}
+                      {p ? tr('训练进行中') : tr('模型研发任务')}
                     </span>
                     <span>
-                      {p ? SCALES[p.scale].name : '下一颗大的，从这里开始'}
+                      {p
+                        ? tr(SCALES[p.scale].name)
+                        : tr('下一颗大的，从这里开始')}
                     </span>
                   </div>
-                  <div className="research-body">
+                  <div className="research-body single-col-clean">
                     <div>
                       <h2>
                         {p
                           ? p.name
                           : currentModel
-                            ? '下一代，会更炸。'
-                            : '先造一个有点东西的模型。'}
+                            ? tr('下一代，会更炸。')
+                            : tr('先造一个有点东西的模型。')}
                       </h2>
                       <p>
                         {p
-                          ? `研发重点：${p.focus.map((d) => LABELS[d]).join(' + ')}`
+                          ? tr('研发重点：{0}', [
+                              p.focus.map((d) => tr(LABELS[d])).join(' + '),
+                            ])
                           : currentModel
-                            ? `${currentModel.name} 已在服务用户，继续向技术前沿推进。`
-                            : '选择训练规模和两个研发重点。成本、能力与发布时机，由你决定。'}
+                            ? tr('{0} 已在服务用户，继续向技术前沿推进。', [
+                                currentModel.name,
+                              ])
+                            : tr(
+                                '选择训练规模和两个研发重点。成本、能力与发布时机，由你决定。',
+                              )}
                       </p>
                       {p ? (
                         <>
                           <div className="progress-label">
                             <b>
-                              {Math.floor((p.work / p.required) * 100)}
+                              {pPct}
                               <small>%</small>
                             </b>
                             <span>
                               {p.work >= p.required
-                                ? '训练完成，等待发布'
-                                : `预计还需 ${Math.ceil((p.required - p.work) / researchSpeed(s))} 个月`}
+                                ? tr('训练完成，等待发布')
+                                : locale === 'zh'
+                                  ? `预计还需 ${Math.ceil((p.required - p.work) / researchSpeed(s))} 个${unit}`
+                                  : `~${Math.ceil((p.required - p.work) / researchSpeed(s))} ${unit} left`}
                             </span>
                           </div>
                           <Meter
                             value={(p.work / p.required) * 100}
-                            label="研发进度"
+                            label={tr('研发进度')}
                           />
                           <div className="training-meta">
-                            <span>安全 {Math.round(p.safety)}</span>
-                            <span>追加训练 {p.boosts}/4</span>
                             <span>
-                              {p.eval ? '内部 Eval 已完成' : '能力尚未揭晓'}
+                              {tr('安全')} {Math.round(p.safety)}
+                            </span>
+                            <span>
+                              {tr('追加训练')} {p.boosts}/4
+                            </span>
+                            <span>
+                              {p.eval
+                                ? tr('内部 Eval 已完成')
+                                : tr('能力尚未揭晓')}
                             </span>
                           </div>
                         </>
                       ) : (
                         <div className="research-empty">
-                          <Atom size={47} strokeWidth={1} />
+                          <Atom size={36} strokeWidth={1.5} />
                           <span>
-                            每一个伟大的模型，
-                            <br />
-                            都始于一张昂贵的账单。
+                            {tr('每一个伟大的模型，')}
+                            {tr('都始于一张昂贵的账单。')}
                           </span>
                         </div>
-                      )}
-                    </div>
-                    <div className="lab-display">
-                      <div className="lab-grid" />
-                      {p ? (
-                        <div className="chip-graphic">
-                          <Cpu size={60} strokeWidth={1} />
-                          <span>
-                            {Math.round((p.work / p.required) * 100)}%
-                          </span>
-                          <small>GPU CLUSTER ONLINE</small>
-                        </div>
-                      ) : (
-                        <Armchair size={116} strokeWidth={0.8} />
                       )}
                     </div>
                   </div>
@@ -957,19 +1752,37 @@ export default function Game() {
                     <div className="eval-grid">
                       {DIMS.map((d) => (
                         <div key={d}>
-                          <span>{LABELS[d]}</span>
+                          <span>{tr(LABELS[d])}</span>
                           <strong>
                             {Math.max(0, preview[d] - 4)}–
                             {Math.min(99, preview[d] + 4)}
                           </strong>
                         </div>
-                      ))}{' '}
+                      ))}
                     </div>
                   )}
                   <div className="research-footer">
                     {p ? (
                       <>
                         <button
+                          type="button"
+                          className="primary compact release-cta"
+                          disabled={
+                            isLocked || s.ap < 1 || p.work / p.required < 0.65
+                          }
+                          onClick={() => {
+                            sound.unlock();
+                            sound.click();
+                            setModal('release');
+                          }}
+                        >
+                          {p.work >= p.required
+                            ? `🚀 ${tr('发布模型')}`
+                            : tr('提前发布')}
+                          <ArrowUpRight size={17} />
+                        </button>
+                        <button
+                          type="button"
                           className="dark-button"
                           disabled={
                             isLocked ||
@@ -977,272 +1790,295 @@ export default function Game() {
                           }
                           onClick={() => act({ type: 'act', action: 'eval' })}
                         >
-                          <FlaskConical size={17} />
-                          {p.eval ? 'Eval 已完成' : '内部 Eval · $5M'}
+                          <FlaskConical size={16} />
+                          {p.eval ? tr('Eval 已完成') : tr('内部 Eval · $5M')}
                         </button>
                         <button
-                          className="primary compact"
-                          disabled={
-                            isLocked || s.ap < 1 || p.work / p.required < 0.65
-                          }
-                          onClick={() => setModal('release')}
+                          type="button"
+                          className="dark-button"
+                          disabled={isLocked}
+                          onClick={() => {
+                            setPivotFocus([...p.focus]);
+                            setModal('pivot');
+                          }}
+                          title={tr('调整/取消')}
                         >
-                          {p.work >= p.required ? '发布模型' : '提前发布'}
-                          <ArrowUpRight size={17} />
+                          <MoreHorizontal size={16} />
+                          {tr('调整/取消')}
                         </button>
                       </>
                     ) : (
                       <button
+                        type="button"
                         className="primary compact"
                         disabled={isLocked || s.ap < 1}
                         onClick={beginResearch}
                       >
                         <Plus size={17} />
-                        立项新模型
+                        {tr('立项新模型')}
                       </button>
                     )}
                     <small>
                       {p
-                        ? '进度 ≥65% 可提前发布；未训满会损失能力。'
-                        : '立项消耗 1 个行动点，之后每月自动推进。'}
+                        ? tr('进度 ≥65% 可提前发布；未训满会损失能力。')
+                        : tr('立项消耗 1 个行动点，之后每月自动推进。')}
                     </small>
                   </div>
                 </section>
-                {event && !s.eventResolved ? (
-                  <section className="event-card">
-                    <div className="section-kicker">
-                      <span className="event-badge">本月事件</span>
-                      <span>{event.category} / 不消耗行动点</span>
-                    </div>
-                    <h2>{event.title}</h2>
-                    <p>{event.body}</p>
-                    <div className="event-choices">
-                      {event.choices.map((c, i) => (
-                        <button
-                          key={c.text}
-                          disabled={
-                            isLocked ||
-                            !!disabledReason(s, { type: 'event', choice: i })
-                          }
-                          onClick={() => act({ type: 'event', choice: i })}
-                        >
-                          <span>
-                            <b>{String.fromCharCode(65 + i)}.</b>
-                            {c.text}
-                          </span>
-                          <small>{c.detail}</small>
-                          <ArrowUpRight size={17} />
-                        </button>
-                      ))}
-                    </div>
-                    <small className="event-note">
-                      研发推进作用于在研项目；无项目时研究洞见转为人才。安全作用于在研与当前线上模型。
-                    </small>
-                  </section>
-                ) : (
-                  <section className="office-card">
-                    <div>
-                      <span className="section-kicker">CEO LIVE CAM</span>
-                      <h3>
-                        {s.ap
-                          ? '你还有时间做个决定。'
-                          : '今天的愿景额度已用完。'}
-                      </h3>
-                      <p>
-                        {s.models.length
-                          ? '模型在替你赚钱，也在替你交电费。'
-                          : '公司还没有产品。椅子倒是很舒服。'}
-                      </p>
-                    </div>
-                    <Scene variant={variant} />
-                  </section>
-                )}
+
+                {/* Desktop shows OriginPanel here; mobile places it cleanly inside the Acts tab */}
+                <div className="desktop-only-block">
+                  <OriginPanel game={s} act={act} locked={isLocked} compact />
+                </div>
+
+                {/* News Radio */}
                 <section className="news-panel">
                   <div className="section-title">
                     <h2>
                       <Radio size={18} />
-                      行业电台
+                      {tr('行业电台')}
                     </h2>
-                    <span>LIVE FEED</span>
+                    <span>{tr('实时消息')}</span>
                   </div>
                   <div className="news-feed">
-                    {s.news.slice(0, 7).map((n, i) => (
+                    {s.news.slice(0, 6).map((n, i) => (
                       <article key={`${n.month}-${i}`}>
                         <span className="news-month">
-                          M{String(n.month).padStart(2, '0')}
+                          {turnTag(n.month, s.pace)}
                         </span>
                         <span className={`news-dot ${n.kind}`} />
-                        <p>{n.text}</p>
+                        <p>{tr(rivalNewsText(n, locale))}</p>
                       </article>
                     ))}
                   </div>
                 </section>
+
+                {/* Mobile AGI shortcut card */}
+                {s.month >= cfg.agiUnlockTurn && s.models.length > 0 && (
+                  <div className="mobile-only-block">
+                    <button
+                      type="button"
+                      className="agi-mobile-banner"
+                      onClick={() => setModal('agi')}
+                    >
+                      <Sparkles size={18} />
+                      <span>{tr('研究团队想聊聊 AGI')}</span>
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                )}
               </div>
-              <aside className="side-column">
-                <section className="action-panel">
-                  <div className="section-title">
-                    <h2>今天，CEO 做什么？</h2>
-                    <span>{s.ap} AP</span>
-                  </div>
-                  <div className="action-grid">
-                    {(Object.keys(ACTIONS) as SimpleAction[])
-                      .filter((k) => k !== 'eval')
-                      .map((key) => {
-                        const a = ACTIONS[key];
-                        const Icon = icons[key];
-                        const reason = disabledReason(s, {
-                          type: 'act',
-                          action: key,
-                        });
-                        return (
-                          <button
-                            key={key}
-                            className="action-card"
-                            disabled={isLocked || !!reason}
-                            title={reason ?? a.description}
-                            onClick={() => act({ type: 'act', action: key })}
-                          >
-                            <div>
-                              <Icon size={19} />
-                              <span>
-                                {key === 'finance'
-                                  ? `+${Math.round(55 + s.resources.hype * 0.6)}M`
-                                  : `$${actionCost(s, key)}M`}
-                              </span>
-                            </div>
-                            <b>{a.name}</b>
-                            <small>{a.description}</small>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </section>
+
+              {/* Desktop Right Sidebar (hidden on mobile where bottom '行动' & '情报' tabs own them) */}
+              <aside className="side-column desktop-only-side">
+                {renderActionsSection()}
                 <section className="rival-panel">
                   <div className="section-title">
-                    <h2>隔壁在憋什么</h2>
-                    <span>4 RIVALS</span>
+                    <h2>{tr('隔壁在憋什么')}</h2>
+                    <span>{tr('{0} 家对手', [s.rivals.length])}</span>
                   </div>
-                  {s.rivals.map((r, i) => (
-                    <div className="rival-row" key={r.id}>
-                      <div
-                        className="rival-avatar"
-                        style={{ background: r.color }}
-                      >
-                        <Armchair size={19} />
+                  {s.rivals.map((r, i) => {
+                    const left = Math.max(0, r.nextRelease - s.month);
+                    return (
+                      <div className="rival-row" key={r.id}>
+                        <div className="rival-avatar portrait-mini">
+                          <CeoPortrait actorId={r.id} size={34} />
+                        </div>
+                        <div>
+                          <b>{rivalDisplayName(r, locale)}</b>
+                          <small>
+                            {left <= 1
+                              ? tr('发布会就在眼前')
+                              : locale === 'zh'
+                                ? `传闻：约 ${left} 个${unit}后发布`
+                                : `Rumor: ~${left} ${unit}`}
+                          </small>
+                        </div>
+                        <span className={left <= 1 ? 'rival-hot' : ''}>
+                          {left <= 1 ? (
+                            <Flame size={17} />
+                          ) : (
+                            <span className="rival-dots">
+                              {'·'.repeat((i % 3) + 1)}
+                            </span>
+                          )}
+                        </span>
                       </div>
-                      <div>
-                        <b>{r.name}</b>
-                        <small>
-                          {r.nextRelease - s.month <= 1
-                            ? '发布会就在眼前'
-                            : `传闻：约 ${Math.max(0, r.nextRelease - s.month)} 个月后发布`}
-                        </small>
-                      </div>
-                      <span
-                        className={
-                          r.nextRelease - s.month <= 1 ? 'rival-hot' : ''
-                        }
-                      >
-                        {r.nextRelease - s.month <= 1 ? (
-                          <Flame size={17} />
-                        ) : (
-                          <span className="rival-dots">
-                            {'·'.repeat((i % 3) + 1)}
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </section>
                 <section className="board-panel">
                   <div className="section-title">
-                    <h2>椅子稳不稳</h2>
+                    <h2>{tr('椅子稳不稳')}</h2>
                     <span>{Math.round(s.patience)} / 100</span>
                   </div>
-                  <Meter value={s.patience} label="董事会耐心" />
+                  <Meter value={s.patience} label={tr('董事会耐心')} />
                   <div>
                     <span>
-                      创始人股权 <b>{s.equity}%</b>
+                      {tr('创始人股权')} <b>{s.equity}%</b>
                     </span>
                     <span>
-                      产品成熟度 <b>{Math.round(s.product)}</b>
+                      {tr('产品成熟度')} <b>{Math.round(s.product)}</b>
                     </span>
                   </div>
-                  {s.month >= 12 && (
+                  {s.month >= cfg.agiUnlockTurn && (
                     <button
+                      type="button"
                       className="text-button"
                       onClick={() => setModal('agi')}
                     >
                       <Sparkles size={15} />
-                      研究团队想聊聊 AGI <ChevronRight size={14} />
+                      {tr('研究团队想聊聊 AGI')}
+                      <ChevronRight size={14} />
                     </button>
                   )}
                 </section>
               </aside>
             </div>
           </TabsContent>
+
+          {/* ── MOBILE DEDICATED ACTIONS TAB ── */}
+          <TabsContent value="actions" className="mobile-actions-tab">
+            <div className="mobile-stack">
+              {renderActionsSection()}
+              <OriginPanel game={s} act={act} locked={isLocked} compact />
+              <section className="board-panel">
+                <div className="section-title">
+                  <h2>{tr('椅子稳不稳')}</h2>
+                  <span>{Math.round(s.patience)} / 100</span>
+                </div>
+                <Meter value={s.patience} label={tr('董事会耐心')} />
+                <div>
+                  <span>
+                    {tr('创始人股权')} <b>{s.equity}%</b>
+                  </span>
+                  <span>
+                    {tr('产品成熟度')} <b>{Math.round(s.product)}</b>
+                  </span>
+                </div>
+              </section>
+            </div>
+          </TabsContent>
+
+          {/* ── TECH TREE TAB ── */}
           <TabsContent value="research">
             <div className="section-intro">
               <div>
-                <span className="eyebrow">NOT JUST MORE PARAMETERS</span>
-                <h2>真正的护城河，要写在论文里。</h2>
+                <h2>{tr('真正的护城河，在于范式的迭代。')}</h2>
                 <p>
-                  升级即时改善在研模型，也会影响未来各代。每项消耗 1 个行动点。
+                  {tr(
+                    '升级即时改善在研模型，也会影响未来各代。每项消耗 1 个行动点。',
+                  )}
                 </p>
               </div>
               <button
+                type="button"
                 className="primary compact"
                 disabled={isLocked || !!p || s.ap < 1}
                 onClick={beginResearch}
               >
                 <Plus size={16} />
-                立项模型
+                {tr('立项模型')}
               </button>
             </div>
-            <div className="tech-grid">
-              {TECHS.map((t) => {
-                const learned = s.technologies.includes(t.id);
-                const reason = disabledReason(s, { type: 'tech', id: t.id });
+            <div className="tech-tree">
+              {localizeContent(TECH_TIERS, tr).map((tier) => {
+                const items = localizeContent(
+                  TECHS.filter((t) => t.tier === tier.tier),
+                  tr,
+                );
                 return (
-                  <article
-                    className={`tech-card ${learned ? 'learned' : ''}`}
-                    key={t.id}
+                  <section
+                    className={`tech-tier tech-tier-${tier.tier}`}
+                    key={tier.tier}
+                    aria-labelledby={`tech-tier-${tier.tier}-title`}
                   >
-                    <div className="tech-top">
-                      <span>TIER 0{t.tier}</span>
-                      {learned ? (
-                        <Check size={19} />
-                      ) : (
-                        <FlaskConical size={19} />
-                      )}
+                    <header className="tech-tier-heading">
+                      <div>
+                        <h3 id={`tech-tier-${tier.tier}-title`}>
+                          {tr('科技位阶 {0}', [
+                            String(tier.tier).padStart(2, '0'),
+                          ])}{' '}
+                          · {tier.name}
+                        </h3>
+                        <span>{tier.era}</span>
+                      </div>
+                      <span className="tech-tier-progress">
+                        {tr('已掌握 {0}/{1}', [
+                          items.filter((t) => s.technologies.includes(t.id))
+                            .length,
+                          items.length,
+                        ])}
+                      </span>
+                    </header>
+                    <div className="tech-grid">
+                      {items.map((t) => {
+                        const learned = s.technologies.includes(t.id);
+                        const reason = disabledReason(s, {
+                          type: 'tech',
+                          id: t.id,
+                        });
+                        return (
+                          <article
+                            className={`tech-card tech-tier-${t.tier} ${learned ? 'learned' : ''}`}
+                            key={t.id}
+                          >
+                            <div className="tech-top">
+                              <span>
+                                {tr('科技位阶 {0}', [
+                                  String(t.tier).padStart(2, '0'),
+                                ])}
+                              </span>
+                              {learned ? (
+                                <Check size={19} />
+                              ) : (
+                                <FlaskConical size={19} />
+                              )}
+                            </div>
+                            <h4>{t.name}</h4>
+                            <p>{t.description}</p>
+                            <small>
+                              {t.requires.length
+                                ? tr('前置：{0}', [
+                                    t.requires
+                                      .map((id) =>
+                                        tr(
+                                          TECHS.find((x) => x.id === id)!.name,
+                                        ),
+                                      )
+                                      .join(' + '),
+                                  ])
+                                : tr('基础研究 · 无前置要求')}
+                            </small>
+                            <button
+                              type="button"
+                              disabled={isLocked || !!reason}
+                              title={reason ? tr(reason) : tr('解锁科技')}
+                              onClick={() => act({ type: 'tech', id: t.id })}
+                            >
+                              {learned
+                                ? tr('已掌握')
+                                : tr('投入 ${0}M', [t.cost])}{' '}
+                              {!learned && <ArrowUpRight size={16} />}
+                            </button>
+                          </article>
+                        );
+                      })}
                     </div>
-                    <h3>{t.name}</h3>
-                    <p>{t.description}</p>
-                    <small>
-                      {t.requires.length
-                        ? `前置：${t.requires.map((id) => TECHS.find((x) => x.id === id)!.name).join(' + ')}`
-                        : '基础研究 · 无前置要求'}
-                    </small>
-                    <button
-                      disabled={isLocked || !!reason}
-                      title={reason ?? '解锁科技'}
-                      onClick={() => act({ type: 'tech', id: t.id })}
-                    >
-                      {learned ? '已掌握' : `投入 $${t.cost}M`}{' '}
-                      {!learned && <ArrowUpRight size={16} />}
-                    </button>
-                  </article>
+                  </section>
                 );
               })}
             </div>
             <section className="agi-panel">
               <div>
                 <Sparkles size={27} />
-                <h2>关于那个六个月的承诺</h2>
-                <p>推理、自主行动、自主学习、泛化与安全，需要一起突破。</p>
+                <h2>{tr('关于实现AGI的承诺')}</h2>
+                <p>
+                  {tr('推理、自主行动、自主学习、泛化与安全，需要一起突破。')}
+                </p>
               </div>
               <div className="agi-gates">
-                {agiReadiness(s).map((g) => (
+                {localizeContent(agiReadiness(s), tr).map((g) => (
                   <div key={g.name} className={g.ready ? 'ready' : ''}>
                     {g.ready ? (
                       <Check size={17} />
@@ -1255,50 +2091,54 @@ export default function Game() {
                         {s.agiVerified
                           ? g.hint
                           : g.ready
-                            ? '团队已观察到突破'
-                            : '仍需研究和独立评测'}
+                            ? tr('团队已观察到突破')
+                            : tr('仍需研究和独立评测')}
                       </small>
                     </span>
                   </div>
                 ))}
               </div>
               <button
+                type="button"
                 className="primary compact"
-                disabled={isLocked || s.month < 12 || !s.models.length}
+                disabled={
+                  isLocked || s.month < cfg.agiUnlockTurn || !s.models.length
+                }
                 onClick={() => setModal('agi')}
               >
                 {s.agiTest
-                  ? `独立评测剩余 ${s.agiTest} 个月`
-                  : '听听研究团队怎么说'}
+                  ? locale === 'zh'
+                    ? `独立评测剩余 ${s.agiTest} 回合`
+                    : `Audit: ${s.agiTest} turns left`
+                  : tr('听听研究团队怎么说')}
                 <ArrowRight size={17} />
               </button>
             </section>
           </TabsContent>
+
+          {/* ── MARKET & RIVALS INTEL TAB ── */}
           <TabsContent value="market">
             <div className="section-intro">
               <div>
-                <span className="eyebrow">
-                  THE BENCHMARK IS NOT THE BUSINESS
-                </span>
-                <h2>跑分赢了，账单呢？</h2>
-                <p>同一个模型，在不同市场会得到不同答案。</p>
+                <h2>{tr('跑分赢了，账单呢？')}</h2>
+                <p>{tr('同一个模型，在不同市场会得到不同答案。')}</p>
               </div>
               <div className="market-total">
                 <strong>{share(s).toFixed(1)}%</strong>
-                <span>综合市场份额</span>
+                <span>{tr('综合市场份额')}</span>
               </div>
             </div>
             <div className="segments-grid">
               {(Object.keys(SEGMENTS) as (keyof typeof SEGMENTS)[]).map(
                 (seg) => (
                   <section className="segment-card" key={seg}>
-                    <h3>{SEGMENTS[seg]}</h3>
+                    <h3>{tr(SEGMENTS[seg])}</h3>
                     <p>
                       {seg === 'developers'
-                        ? '编程 · 价格 · 开放程度'
+                        ? tr('编程 · 价格 · 开放程度')
                         : seg === 'consumers'
-                          ? '多模态 · 速度 · 热度'
-                          : 'Agent · 安全 · 信任'}
+                          ? tr('多模态 · 速度 · 热度')
+                          : tr('Agent · 安全 · 信任')}
                     </p>
                     <strong>
                       {s.market[seg].player.toFixed(1)}
@@ -1325,7 +2165,7 @@ export default function Game() {
                       .map((r) => (
                         <div className="market-row" key={r.id}>
                           <span style={{ background: r.color }} />
-                          <b>{r.name}</b>
+                          <b>{rivalDisplayName(r, locale)}</b>
                           <span>{s.market[seg][r.id].toFixed(1)}%</span>
                         </div>
                       ))}
@@ -1336,58 +2176,53 @@ export default function Game() {
             <div className="finance-grid">
               <section className="panel">
                 <div className="section-title">
-                  <h2>本月预计收支</h2>
-                  <span>单位 / 百万美元</span>
+                  <h2>{tr('本月预计收支')}</h2>
+                  <span>{tr('单位 / 百万美元')}</span>
                 </div>
                 <div className="finance-numbers">
                   <div>
-                    <small>API 与企业收入</small>
+                    <small>{tr('API 与企业收入')}</small>
                     <strong>{money(f.revenue)}</strong>
                   </div>
                   <div>
-                    <small>团队、算力与训练</small>
+                    <small>{tr('团队、算力与训练')}</small>
                     <strong>{money(f.expense)}</strong>
                   </div>
                   <div>
-                    <small>经营现金流</small>
-                    <strong
-                      className={
-                        f.revenue - f.expense < 0 ? 'negative' : 'positive'
-                      }
-                    >
-                      {signed(f.revenue - f.expense)}M
+                    <small>{tr('经营现金流')}</small>
+                    <strong className={netCash < 0 ? 'negative' : 'positive'}>
+                      {signed(netCash)}M
                     </strong>
                   </div>
                 </div>
                 <p className="muted">
-                  发布与对手行动会改变实际月末收支。
                   {f.load > f.capacity
-                    ? '当前服务容量不足，部分需求无法转化为收入。'
-                    : '当前服务容量足够。'}
+                    ? tr('当前服务容量不足，部分需求无法转化为收入。')
+                    : tr('当前服务容量足够。')}
                 </p>
                 <CashChart game={s} />
               </section>
               <section className="panel">
-                <h2>累计经营表现</h2>
+                <h2>{tr('累计经营表现')}</h2>
                 <dl className="metrics-list">
                   <div>
-                    <dt>总收入</dt>
+                    <dt>{tr('总收入')}</dt>
                     <dd>{money(s.totalRevenue)}</dd>
                   </div>
                   <div>
-                    <dt>经营利润</dt>
+                    <dt>{tr('经营利润')}</dt>
                     <dd>{money(s.totalProfit)}</dd>
                   </div>
                   <div>
-                    <dt>融资轮数</dt>
+                    <dt>{tr('融资轮数')}</dt>
                     <dd>{s.fundingRounds} / 6</dd>
                   </div>
                   <div>
-                    <dt>推理优化</dt>
+                    <dt>{tr('推理优化')}</dt>
                     <dd>{s.optimizations} / 6</dd>
                   </div>
                   <div>
-                    <dt>当前模型安全</dt>
+                    <dt>{tr('当前模型安全')}</dt>
                     <dd>{currentModel?.safety.toFixed(0) ?? '—'}</dd>
                   </div>
                 </dl>
@@ -1395,163 +2230,286 @@ export default function Game() {
             </div>
             <section className="panel benchmark-panel">
               <div className="section-title">
-                <h2>技术前沿</h2>
-                <span>公开评测 / 100</span>
+                <h2>{tr('技术前沿')}</h2>
+                <span>{tr('公开评测 / 100')}</span>
               </div>
-              <Table className="benchmark-native" aria-label="模型能力对比">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>模型</TableHead>
-                    {DIMS.map((d) => (
-                      <TableHead key={d}>{LABELS[d]}</TableHead>
-                    ))}
-                    <TableHead>安全</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {[
-                    ...(currentModel
-                      ? [
-                          {
-                            ...currentModel,
-                            name: currentModel.name,
-                            player: true,
-                          },
-                        ]
-                      : []),
-                    ...s.rivals.map((r) => ({ ...r, player: false })),
-                  ].map((r, i) => (
-                    <TableRow className={r.player ? 'player' : ''} key={i}>
-                      <TableCell>{r.name}</TableCell>
+              <div className="benchmark-scroll-wrap">
+                <Table
+                  className="benchmark-native"
+                  aria-label={tr('模型能力对比')}
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{tr('模型')}</TableHead>
                       {DIMS.map((d) => (
-                        <TableCell key={d}>{r.scores[d]}</TableCell>
+                        <TableHead key={d}>{tr(LABELS[d])}</TableHead>
                       ))}
-                      <TableCell>{Math.round(r.safety)}</TableCell>
+                      <TableHead>{tr('安全')}</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {[
+                      ...(currentModel
+                        ? [
+                            {
+                              ...currentModel,
+                              name: currentModel.name,
+                              player: true,
+                            },
+                          ]
+                        : []),
+                      ...s.rivals.map((r) => ({
+                        ...r,
+                        name: rivalDisplayName(r, locale),
+                        player: false,
+                      })),
+                    ].map((r, i) => (
+                      <TableRow className={r.player ? 'player' : ''} key={i}>
+                        <TableCell>{r.name}</TableCell>
+                        {DIMS.map((d) => (
+                          <TableCell key={d}>{r.scores[d]}</TableCell>
+                        ))}
+                        <TableCell>{Math.round(r.safety)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             </section>
+            <RivalIntel game={s} />
           </TabsContent>
+
+          {/* ── REPORTS / BLAST GALLERY TAB ── */}
           <TabsContent value="reports">
             <div className="section-intro">
               <div>
-                <span className="eyebrow">HISTORY OF LOST POSTURE</span>
-                <h2>每一次发布，都是一次坐姿实验。</h2>
-                <p>保存 PNG、复制战报，或发送完整决策记录与同种子挑战。</p>
+                <h2>{tr('每一次发布，都是一次坐姿实验。')}</h2>
+                <p>
+                  {locale === 'zh'
+                    ? '点击任意卡片重播动画，导出 GIF 动图、微信表情包或小红书 / X 战报。'
+                    : 'Tap any card to replay the blast and export GIFs, stickers, or 3:4 / 16:9 cards.'}
+                </p>
               </div>
               <div className="market-total">
-                <strong>{s.maxTons}</strong>
-                <span>最高椅吨</span>
+                <strong>{formatYield(s.maxTons, locale)}</strong>
+                <span>{tr('最高核爆当量')}</span>
               </div>
             </div>
             {!s.reports.length ? (
               <div className="empty-state">
-                <Armchair size={60} strokeWidth={1} />
-                <h3>行业暂时风平浪静。</h3>
-                <p>完成研发并发布第一代模型，你的第一张核椅战报就在这里。</p>
+                <Armchair size={56} strokeWidth={1} />
+                <h3>{tr('行业暂时风平浪静。')}</h3>
+                <p>
+                  {tr('完成研发并发布第一代模型，你的第一张核椅战报就在这里。')}
+                </p>
                 <button
+                  type="button"
                   className="primary compact"
                   disabled={isLocked}
                   onClick={() => setTab('overview')}
                 >
-                  回去造模型 <ArrowRight size={17} />
+                  {tr('回去造模型')}
+                  <ArrowRight size={17} />
                 </button>
               </div>
             ) : (
               <div className="report-grid">
                 {[...s.reports].reverse().map((r) => (
                   <button
+                    type="button"
                     className={`report-card ${r.rival ? 'rival-report' : ''}`}
                     key={r.id}
                     onClick={() => {
-                      setReportGame(s);
+                      sound.unlock();
                       setReport(r);
                       setBlastKey((k) => k + 1);
+                      setReveal(0);
                     }}
                   >
                     <div className="report-card-top">
                       <span>
-                        M{String(r.month).padStart(2, '0')} /{' '}
-                        {r.rival ? '竞品发布' : '我方发布'}
+                        {dateLabel(r.month, s.pace)} /{' '}
+                        {r.rival ? tr('竞品发布') : tr('我方发布')}
                       </span>
-                      <ArrowUpRight size={18} />
+                      <span className="report-idx-pill">{r.index}</span>
                     </div>
-                    <Scene
+                    <NuclearChairCanvas
+                      still
                       intensity={r.index}
-                      variant={
-                        r.rival
-                          ? RIVALS.findIndex((c) => c.name === r.company) + 1
-                          : variant
-                      }
+                      actorId={victimActorId(r)}
+                      variant={variant}
+                      origin={s.origin}
+                      extraVictims={victimExtraIds(r)}
                     />
                     <div className="report-card-body">
                       <h3>{r.name}</h3>
+                      {r.rival && <p>{rivalCompanyName(r.company, locale)}</p>}
                       <strong>
-                        {r.tons}
-                        <small>椅吨</small>
+                        {yieldParts(r.tons, locale).value}
+                        <small> {yieldParts(r.tons, locale).unit}</small>
                       </strong>
-                      <p>{r.quote}</p>
+                      <p>{tr(r.quote)}</p>
                     </div>
                   </button>
                 ))}
               </div>
             )}
-            {viewOnly && (
-              <section className="panel replay-panel">
-                <h2>完整决策记录</h2>
-                <p>此战报由种子与下列操作重新计算得到。</p>
-                <ol>
-                  {s.history.map((a, i) => (
-                    <li key={i}>
-                      <span>{i + 1}</span>
-                      {actionLabel(a)}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
           </TabsContent>
         </Tabs>
+
         <footer className="dashboard-footer">
           <span>
             <span className="live-dot" />
-            {viewOnly ? '正在查看朋友的行业线' : '本地自动存档 · 无需账号'}
+            {tr('本地自动存档 · 无需账号 · 游戏内容纯属虚构，如有雷同，纯属巧合')}
           </span>
-          <span>“AGI 仍然还有六个月。” — 研究团队</span>
-          <button className="text-button" onClick={() => setModal('help')}>
-            CEO 生存手册 <ArrowUpRight size={13} />
+          <span>{tr('“AGI 仍然还有六个月。” — 研究团队')}</span>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setModal('help')}
+          >
+            {tr('CEO 生存手册')}
+            <ArrowUpRight size={13} />
           </button>
         </footer>
       </main>
+
+      {/* ── MOBILE STICKY BOTTOM THUMB DOCK (Zero scrolling needed!) ── */}
+      <div className="mobile-bottom-dock">
+        <div className="mobile-turn-bar">
+          <div className="mobile-ap-group">
+            {[0, 1].map((i) => (
+              <span
+                key={i}
+                className={`ap-token sm ${i < s.ap ? 'active' : ''}`}
+              >
+                <Zap size={12} />
+              </span>
+            ))}
+            <b>{s.ap}/2 AP</b>
+          </div>
+          {s.ending ? (
+            <button
+              type="button"
+              className="primary mobile-next-btn"
+              onClick={() => setModal('ending')}
+            >
+              <Trophy size={16} />
+              {tr('查看最终成绩')}
+            </button>
+          ) : !s.eventResolved ? (
+            <button
+              type="button"
+              className="primary mobile-next-btn event-pulse-btn"
+              onClick={() => setModal('event')}
+            >
+              📰 {tr('处理本回合事件')}
+              <ArrowRight size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary mobile-next-btn"
+              onClick={() => act({ type: 'endMonth' })}
+            >
+              {nextTurnText}
+              <ArrowRight size={17} />
+            </button>
+          )}
+        </div>
+        <nav className="mobile-nav-bar" aria-label="Primary navigation">
+          {[
+            { id: 'overview', icon: Layers, label: tr('总览') },
+            {
+              id: 'actions',
+              icon: Zap,
+              label: tr('行动'),
+              badge: s.ap > 0 && !s.ending ? String(s.ap) : undefined,
+            },
+            {
+              id: 'research',
+              icon: FlaskConical,
+              label: tr('科技'),
+              badge: `${s.technologies.length}`,
+            },
+            { id: 'market', icon: Globe, label: tr('情报') },
+            {
+              id: 'reports',
+              icon: Radio,
+              label: tr('战报'),
+              badge: s.reports.length ? `${s.reports.length}` : undefined,
+            },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`mobile-nav-btn ${tab === item.id ? 'active' : ''}`}
+              onClick={() => {
+                sound.unlock();
+                sound.click();
+                setTab(item.id);
+              }}
+            >
+              <item.icon size={18} />
+              <span>{item.label}</span>
+              {item.badge && <em className="nav-badge">{item.badge}</em>}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* ── EVENT MODAL (Instant access from sticky bottom dock!) ── */}
+      <ModalBox
+        open={modal === 'event' && !!event && !s.eventResolved}
+        onClose={() => setModal(null)}
+        title={event?.title ?? ''}
+        description={`${event?.category ?? ''} ${tr('/ 不消耗行动点')}`}
+      >
+        {event && (
+          <div className="event-modal-body">
+            <p className="event-modal-text">{event.body}</p>
+            {renderEventBody(true)}
+          </div>
+        )}
+      </ModalBox>
+
+      {/* ── START RESEARCH MODAL ── */}
       <ModalBox
         open={modal === 'research'}
         onClose={() => setModal(null)}
-        title="立项：下一颗大的"
-        description="规模决定成本和潜力，研发重点决定你打算赢谁。"
+        title={tr('立项：下一颗大的')}
+        description={tr('规模决定成本和潜力，研发重点决定你打算赢谁。')}
         wide
       >
         <label className="field-label">
-          模型名称
+          {tr('模型名称')}
           <input
             value={newName}
             maxLength={32}
             onChange={(e) => setNewName(e.target.value)}
           />
         </label>
-        <div className="field-label">训练规模</div>
+        <div className="field-label">{tr('训练规模')}</div>
         <Choices
-          label="训练规模"
+          label={tr('训练规模')}
           value={scale}
           onChange={(v) => setScale(v as Scale)}
-          options={Object.entries(SCALES).map(([key, scaleInfo]) => ({
-            value: key,
-            name: scaleInfo.name,
-            description: `$${researchCost(s, key as Scale)}M · ${scaleInfo.description}`,
-          }))}
+          options={Object.entries(localizeContent(SCALES, tr)).map(
+            ([key, info]) => {
+              const est = Math.ceil(info.work / researchSpeed(s));
+              return {
+                value: key,
+                name: info.name,
+                description: `$${researchCost(s, key as Scale)}M · ${locale === 'zh' ? `约 ${est} 个${unit}` : `~${est} ${unit}`} · ${info.description}`,
+              };
+            },
+          )}
         />
         <div className="field-label">
-          研发重点 <small>选择两个 / {focus.length} 已选</small>
+          {tr('研发重点')}
+          <small>
+            {tr('选择两个 /')} {focus.length} {tr('已选')}
+          </small>
         </div>
         <div className="focus-choices">
           {DIMS.map((d) => (
@@ -1565,115 +2523,238 @@ export default function Game() {
                   )
                 }
               />
-              {LABELS[d]}
+              {tr(LABELS[d])}
             </label>
           ))}
         </div>
-        <div className="notice">
-          <Cpu size={20} />
-          <p>
-            当前团队每月推进 {researchSpeed(s).toFixed(0)} 研发点。预计{' '}
-            {Math.ceil(SCALES[scale].work / researchSpeed(s))}{' '}
-            个月完成，也可花行动追加训练。持续训练费另计。
-          </p>
-        </div>
         <button
+          type="button"
           className="primary"
           disabled={isLocked || !!disabledStart}
           onClick={() => {
             if (act(startAction)) setModal(null);
           }}
         >
-          批准预算 · ${researchCost(s, scale)}M <ArrowRight size={18} />
+          {tr('批准预算 · $')}
+          {researchCost(s, scale)}M <ArrowRight size={18} />
         </button>
-        {disabledStart && <p className="inline-error">{disabledStart}</p>}
+        {disabledStart && <p className="inline-error">{tr(disabledStart)}</p>}
       </ModalBox>
+
+      {/* ── PIVOT / CANCEL MODAL (surfaced from R&D card!) ── */}
+      <ModalBox
+        open={modal === 'pivot' && !!p}
+        onClose={() => setModal(null)}
+        title={tr('调整/取消')}
+        description={
+          s.origin === 'corporate'
+            ? tr('改方向：12M，损失 35% 进度。取消：8M。均消耗 1 AP。')
+            : tr('改方向：4M，损失 10% 进度。取消：免费。均消耗 1 AP。')
+        }
+      >
+        <div className="focus-choices">
+          {DIMS.map((d) => (
+            <label className={pivotFocus.includes(d) ? 'selected' : ''} key={d}>
+              <Checkbox
+                checked={pivotFocus.includes(d)}
+                onCheckedChange={() =>
+                  setPivotFocus((v) =>
+                    v.includes(d)
+                      ? v.filter((x) => x !== d)
+                      : v.length < 2
+                        ? [...v, d]
+                        : [v[1], d],
+                  )
+                }
+              />
+              {tr(LABELS[d])}
+            </label>
+          ))}
+        </div>
+        <div className="button-row">
+          <button
+            type="button"
+            className="primary compact"
+            disabled={
+              isLocked ||
+              !!disabledReason(s, { type: 'pivot', focus: pivotFocus })
+            }
+            onClick={() => {
+              if (act({ type: 'pivot', focus: pivotFocus })) setModal(null);
+            }}
+          >
+            {tr('调整研发方向')}
+          </button>
+          <button
+            type="button"
+            className="secondary danger-btn"
+            disabled={isLocked || !!disabledReason(s, { type: 'cancel' })}
+            onClick={() => {
+              if (act({ type: 'cancel' })) setModal(null);
+            }}
+          >
+            {tr('取消当前项目')}
+          </button>
+        </div>
+      </ModalBox>
+
+      {/* ── RELEASE MODAL (1-tap presets + live directional indicators + custom drawer!) ── */}
       <ModalBox
         open={modal === 'release'}
         onClose={() => setModal(null)}
-        title={`发布 ${p?.name ?? '模型'}`}
-        description="能力决定你能走多远，定价决定用户愿不愿意一起走。"
+        title={tr('发布 {0}', [p?.name ?? tr('模型')])}
+        description={tr('能力决定你能走多远，定价决定用户愿不愿意一起走。')}
         wide
       >
-        <div className="field-label">开放策略</div>
-        <Choices
-          label="开放策略"
-          value={policy.open ? 'open' : 'closed'}
-          onChange={(v) => setPolicy({ ...policy, open: v === 'open' })}
-          options={[
-            {
-              value: 'closed',
-              name: '闭源 API',
-              description: '完整收入 · 保持技术优势',
-            },
-            {
-              value: 'open',
-              name: '开放权重',
-              description: '开发者偏好 +36% · 收入系数 ×0.7',
-            },
-          ]}
-        />
-        <div className="field-label">API 定价</div>
-        <Choices
-          label="API 定价"
-          value={policy.price}
-          onChange={(v) => setPolicy({ ...policy, price: v as Price })}
-          options={[
-            { value: 'low', name: '击穿地板', description: '价格指数 0.45' },
-            {
-              value: 'standard',
-              name: '合理生意',
-              description: '价格指数 1.00',
-            },
-            {
-              value: 'premium',
-              name: '智能有价',
-              description: '价格指数 1.80',
-            },
-          ]}
-        />
-        <div className="field-label">免费额度</div>
-        <Choices
-          label="免费额度"
-          value={String(policy.free)}
-          onChange={(v) => setPolicy({ ...policy, free: Number(v) })}
-          options={[
-            { value: '0', name: '0%', description: '全量收费' },
-            { value: '10', name: '10%', description: '适度试用' },
-            { value: '25', name: '25%', description: '增长更快，付费更少' },
-          ]}
-        />
+        <div className="field-label">{tr('一键策略预设')}</div>
+        <div className="preset-grid">
+          {RELEASE_PRESETS.map((preset) => {
+            const active = policyMatches(policy, preset.policy);
+            return (
+              <button
+                type="button"
+                key={preset.id}
+                className={`preset-card ${active ? 'selected' : ''}`}
+                onClick={() => {
+                  sound.click();
+                  setPolicy({ ...preset.policy });
+                }}
+              >
+                <span className="preset-emoji">{preset.emoji}</span>
+                <b>{tr(preset.name)}</b>
+                <small>{tr(preset.desc)}</small>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Directional live impact preview pills */}
+        <div className="impact-preview-bar">
+          <span>
+            {locale === 'zh' ? '核爆潜力' : 'Shock'}{' '}
+            <b>
+              {policy.open && policy.price === 'low'
+                ? '↑↑↑'
+                : policy.open || policy.price === 'low'
+                  ? '↑↑'
+                  : '↑'}
+            </b>
+          </span>
+          <span>
+            {locale === 'zh' ? '单位变现' : 'Margin'}{' '}
+            <b>
+              {!policy.open && policy.price === 'premium' && policy.free === 0
+                ? '↑↑↑'
+                : policy.open || policy.price === 'low'
+                  ? '↓'
+                  : '→'}
+            </b>
+          </span>
+          <span>
+            {locale === 'zh' ? '开发者热' : 'Devs'}{' '}
+            <b>{policy.open ? '↑↑↑' : policy.price === 'low' ? '↑↑' : '→'}</b>
+          </span>
+          <span>
+            {locale === 'zh' ? '算力压力' : 'Load'}{' '}
+            <b>{policy.free === 25 ? '↑↑' : policy.free === 10 ? '↑' : '→'}</b>
+          </span>
+        </div>
+
+        <details className="custom-policy-details">
+          <summary>{tr('展开自定义定价与免费额度')}</summary>
+          <div className="custom-policy-inner">
+            <div className="field-label">{tr('开放策略')}</div>
+            <Choices
+              label={tr('开放策略')}
+              value={policy.open ? 'open' : 'closed'}
+              onChange={(v) => setPolicy({ ...policy, open: v === 'open' })}
+              options={[
+                {
+                  value: 'closed',
+                  name: tr('闭源 API'),
+                  description: tr('完整收入 · 保持技术优势'),
+                },
+                {
+                  value: 'open',
+                  name: tr('开放权重'),
+                  description: tr('开发者偏好 +36% · 收入系数 ×0.7'),
+                },
+              ]}
+            />
+            <div className="field-label">{tr('API 定价')}</div>
+            <Choices
+              label={tr('API 定价')}
+              value={policy.price}
+              onChange={(v) => setPolicy({ ...policy, price: v as Price })}
+              options={[
+                { value: 'low', name: tr('击穿地板'), description: '0.45×' },
+                {
+                  value: 'standard',
+                  name: tr('合理生意'),
+                  description: '1.00×',
+                },
+                {
+                  value: 'premium',
+                  name: tr('智能有价'),
+                  description: '1.80×',
+                },
+              ]}
+            />
+            <div className="field-label">{tr('免费额度')}</div>
+            <Choices
+              label={tr('免费额度')}
+              value={String(policy.free)}
+              onChange={(v) => setPolicy({ ...policy, free: Number(v) })}
+              options={[
+                { value: '0', name: '0%', description: tr('全量收费') },
+                { value: '10', name: '10%', description: tr('适度试用') },
+                {
+                  value: '25',
+                  name: '25%',
+                  description: tr('增长更快，付费更少'),
+                },
+              ]}
+            />
+          </div>
+        </details>
+
         {p && p.work < p.required && (
           <p className="warning-box">
-            当前进度 {Math.floor((p.work / p.required) * 100)}
-            %。提前发布会永久损失本代部分能力和安全性，无法继续训练这一代。
+            {tr('当前进度')} {pPct}
+            {tr(
+              '%。提前发布会永久损失本代部分能力和安全性，无法继续训练这一代。',
+            )}
           </p>
         )}
         <button
+          type="button"
           className="primary release-button"
           disabled={isLocked || !!disabledRelease}
           onClick={() => {
-            if (act({ type: 'release', policy })) {
-              setModal(null);
-              boom();
-            }
+            if (act({ type: 'release', policy })) setModal(null);
           }}
         >
           <Atom size={20} />
-          发布模型，让他们坐稳。
+          {tr('发布模型，让他们坐稳。')}
           <ArrowUpRight size={20} />
         </button>
-        {disabledRelease && <p className="inline-error">{disabledRelease}</p>}
+        {disabledRelease && (
+          <p className="inline-error">{tr(disabledRelease)}</p>
+        )}
       </ModalBox>
+
+      {/* ── AGI MODAL ── */}
       <ModalBox
         open={modal === 'agi'}
         onClose={() => setModal(null)}
-        title="“我们可能已经拥有 AGI。”"
-        description="研究团队说得很认真。你已经听过很多次，但这次也许不同。"
+        title={tr('“我们可能已经拥有 AGI。”')}
+        description={tr(
+          '研究团队说得很认真。你已经听过很多次，但这次也许不同。',
+        )}
         wide
       >
         <div className="agi-gates">
-          {agiReadiness(s).map((g) => (
+          {localizeContent(agiReadiness(s), tr).map((g) => (
             <div key={g.name} className={g.ready ? 'ready' : ''}>
               {g.ready ? <Check size={18} /> : <CircleHelp size={18} />}
               <span>
@@ -1682,40 +2763,46 @@ export default function Game() {
                   {s.agiVerified
                     ? g.hint
                     : g.ready
-                      ? '观察到突破'
-                      : '证据尚不充分'}
+                      ? tr('观察到突破')
+                      : tr('证据尚不充分')}
                 </small>
               </span>
             </div>
           ))}
         </div>
         <p className="warning-box">
-          立即宣布将结束本局并接受独立评测。任何关键门槛未满足，都会进入 PPT AGI
-          结局。
+          {tr(
+            '立即宣布将结束本局并接受独立评测。任何关键门槛未满足，都会进入 PPT AGI 结局。',
+          )}
         </p>
         <div className="agi-options">
           {[
             {
               choice: 'announce' as const,
-              title: '立即宣布 AGI',
-              hint: '全网聚焦，然后揭晓最终结局',
+              title: tr('立即宣布 AGI'),
+              hint: tr('全网聚焦，然后揭晓最终结局'),
             },
             {
               choice: 'test' as const,
               title: s.agiTest
-                ? `评测进行中 · 剩余 ${s.agiTest} 个月`
-                : '再测三个月 · $12M',
+                ? locale === 'zh'
+                  ? `评测进行中 · 剩余 ${s.agiTest} 回合`
+                  : `Auditing · ${s.agiTest} turns left`
+                : locale === 'zh'
+                  ? `独立评测 ${cfg.agiTestTurns} 回合 · $12M`
+                  : `Audit ${cfg.agiTestTurns} turns · $12M`,
               hint: s.agiVerified
-                ? '评测已完成，全部门槛已公开'
-                : '独立验证，公开所有门槛；期间照常经营',
+                ? tr('评测已完成，全部门槛已公开')
+                : tr('独立验证，公开所有门槛；期间照常经营'),
             },
             {
               choice: 'product' as const,
-              title: '先把 API 做出来',
-              hint: '现金 +15M，产品化 +15，每局一次',
+              title: tr('先把 API 做出来'),
+              hint: tr('现金 +15M，产品化 +15，每局一次'),
             },
           ].map((o) => (
             <button
+              type="button"
               key={o.choice}
               disabled={
                 isLocked ||
@@ -1735,15 +2822,21 @@ export default function Game() {
           ))}
         </div>
       </ModalBox>
+
       <Help open={modal === 'help'} close={() => setModal(null)} />
+
+      {/* ── MENU / SAVE MODAL ── */}
       <ModalBox
         open={modal === 'menu'}
         onClose={() => setModal(null)}
-        title="CEO 的抽屉"
-        description="进度保存在这台设备。导出文件可以迁移到其他浏览器。"
+        title={tr('CEO 的抽屉')}
+        description={tr(
+          '每次操作后自动保存，再次打开网页会自动继续。同一浏览器保留进度，导出文件可迁移到其他浏览器。',
+        )}
       >
         <div className="menu-buttons">
           <button
+            type="button"
             onClick={() => {
               downloadBlob(
                 new Blob([JSON.stringify(recording(s), null, 2)], {
@@ -1755,48 +2848,45 @@ export default function Game() {
             }}
           >
             <Download size={18} />
-            导出当前存档
+            {tr('导出当前存档')}
           </button>
-          <button onClick={() => inputRef.current?.click()}>
+          <button type="button" onClick={() => inputRef.current?.click()}>
             <Upload size={18} />
-            导入存档（替换当前进度）
+            {tr('导入存档（替换当前进度）')}
           </button>
-          <button
-            onClick={() => {
-              void shareTask('link');
-            }}
-          >
+          <button type="button" onClick={() => void copyShare('link')}>
             <Globe size={18} />
-            复制完整战报链接
+            {tr('短挑战链接')}
           </button>
           <button
+            type="button"
             onClick={() => {
               setGame(null);
               gameRef.current = null;
               setModal(null);
-              setViewOnly(false);
               window.history.replaceState(null, '', window.location.pathname);
             }}
           >
             <Armchair size={18} />
-            返回标题页（进度已保存）
+            {tr('返回标题页（进度已保存）')}
           </button>
         </div>
         {unlocks.length > 0 && (
           <div className="cosmetics">
-            <h3>解锁的 CEO 外套</h3>
-            <p>纯外观，不改变游戏数值。</p>
+            <h3>{tr('解锁的 CEO 外套')}</h3>
+            <p>{tr('纯外观，不改变游戏数值。')}</p>
             <div>
               {Array.from(
                 { length: Math.min(5, unlocks.length + 1) },
                 (_, i) => (
                   <button
+                    type="button"
                     className={variant === i ? 'active' : ''}
                     key={i}
                     onClick={() => setVariant(i)}
-                    aria-label={`选择第 ${i + 1} 款外观`}
+                    aria-label={tr('选择第 {0} 款外观', [i + 1])}
                   >
-                    <Armchair size={23} />
+                    <CeoPortrait actorId="player" variant={i} size={34} />
                     <span>0{i + 1}</span>
                   </button>
                 ),
@@ -1805,6 +2895,8 @@ export default function Game() {
           </div>
         )}
       </ModalBox>
+
+      {/* ── ENDING MODAL ── */}
       <ModalBox
         open={modal === 'ending' && !!ending}
         onClose={() => setModal(null)}
@@ -1812,280 +2904,384 @@ export default function Game() {
         description={ending?.tag ?? ''}
         wide
       >
-        <Scene
-          intensity={
-            s.maxTons > 30 ? Math.min(100, Math.sqrt(s.maxTons * 80)) : 0
+        <NuclearChairCanvas
+          intensity={Math.max(
+            s.ending === 'bankrupt' || s.ending === 'fired' || s.ending === 'ppt'
+              ? 82
+              : 15,
+            ...playerReports.map((r) => r.index),
+          )}
+          actorId={
+            s.ending === 'bankrupt' || s.ending === 'fired' || s.ending === 'ppt'
+              ? 'player'
+              : playerReports.at(-1)
+                ? victimActorId(playerReports.at(-1)!)
+                : 'player'
           }
           variant={variant}
+          origin={s.origin}
+          playKey={s.history.length}
         />
         <blockquote>{ending?.quote}</blockquote>
         <p className="ending-description">{ending?.description}</p>
         <div className="ending-stats">
           <div>
-            <small>最高椅吨</small>
-            <strong>{s.maxTons}</strong>
+            <small>{tr('最高核爆当量')}</small>
+            <strong>{formatYield(s.maxTons, locale)}</strong>
           </div>
           <div>
-            <small>市场份额</small>
+            <small>{tr('市场份额')}</small>
             <strong>{share(s).toFixed(1)}%</strong>
           </div>
           <div>
-            <small>模型发布</small>
+            <small>{tr('模型发布')}</small>
             <strong>{s.models.length}</strong>
           </div>
           <div>
-            <small>经营利润</small>
+            <small>{tr('经营利润')}</small>
             <strong>{money(s.totalProfit)}</strong>
           </div>
         </div>
         <div className="button-row">
           <button
+            type="button"
             className="primary compact"
-            onClick={() => {
-              setModal(null);
-              setGame(null);
-              gameRef.current = null;
-              setViewOnly(false);
-            }}
+            disabled={!!busyLabel}
+            onClick={() => void generateExport('ending')}
           >
-            下一把椅子 <RotateCcw size={16} />
-          </button>
-          <button className="secondary" onClick={() => void shareTask('link')}>
-            <Globe size={16} />
-            复制结局战报
+            <ImageIcon size={16} />
+            {busyLabel || tr('生成结局战报卡')}
           </button>
           <button
+            type="button"
+            className="secondary"
+            onClick={() => void copyShare('link')}
+          >
+            <Globe size={16} />
+            {tr('短挑战链接')}
+          </button>
+          <button
+            type="button"
             className="secondary"
             onClick={() => {
               setModal(null);
               setTab('reports');
             }}
           >
-            查看发布档案
+            {tr('查看发布档案')}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setModal(null);
+              setGame(null);
+              gameRef.current = null;
+            }}
+          >
+            <RotateCcw size={15} />
+            {tr('下一把椅子')}
           </button>
         </div>
-        <small className="muted">
-          结局已计入这台设备的纪录。解锁 {unlocks.length} 项外观里程碑。
-        </small>
       </ModalBox>
+
+      {/* ── SIGNATURE NUCLEAR BLAST REVEAL & MULTI-CHANNEL VIRAL EXPORT MODAL ── */}
       <ModalBox
         open={!!report}
         onClose={closeReport}
         title={
-          report?.rival ? '警告：隔壁发布了。' : `${report?.name ?? ''} 发布`
+          report?.rival
+            ? `🚨 ${tr('警告：隔壁发布了。')}`
+            : `💥 ${tr('{0} 发布', [report?.name ?? ''])}`
         }
         description={
           report?.rival
-            ? '这一次，失去坐姿的可能是你。'
-            : '行业评测正在揭晓，请保持当前坐姿。'
+            ? `${rivalCompanyName(report.company, locale)} · ${tr('这一次，失去坐姿的可能是你。')}`
+            : locale === 'zh'
+              ? `🪑 现场直击：${report ? victimDisplayName(report, s, locale) : ''} CEO 办公室`
+              : `🪑 Live cam: ${report ? victimDisplayName(report, s, locale) : ''} CEO office`
         }
         wide
+        className="blast-modal-v3"
       >
         {report && (
           <div className="release-reveal" key={blastKey}>
-            <div
-              className={`blast-scene ${report.index >= 65 ? 'nuclear' : ''}`}
-            >
-              <Scene
-                intensity={report.index}
-                variant={
-                  report.rival
-                    ? RIVALS.findIndex((c) => c.name === report.company) + 1
-                    : variant
-                }
-              />
-              <span className="blast-label">
-                {report.index >= 80
-                  ? 'CRITICAL CHAIR EVENT'
-                  : report.index >= 50
-                    ? 'POSTURE INSTABILITY DETECTED'
-                    : 'INDUSTRY SIGNAL DETECTED'}
+            <div className="blast-live-chrome">
+              <span className={`live-pill ${report.index < 25 ? 'dud' : ''}`}>
+                <i /> LIVE
+              </span>
+              <span className="blast-tier-text">
+                {blastTierLabel(report.index, locale)}
+              </span>
+              <span className="blast-date-text">
+                {dateLabel(report.month, s.pace)}
               </span>
             </div>
-            <div className="nuclear-score">
+            <div className="blast-scene-v3">
+              <NuclearChairCanvas
+                intensity={report.index}
+                actorId={victimActorId(report)}
+                variant={variant}
+                origin={s.origin}
+                extraVictims={victimExtraIds(report)}
+                playKey={blastKey}
+                onImpact={handleImpact}
+                ariaLabel={tr('原创 CEO 瘫坐在办公椅上，窗外升起夸张蘑菇云')}
+              />
+              <button
+                type="button"
+                className="replay-overlay-btn"
+                aria-label={tr('再看一次爆炸')}
+                title={tr('再看一次爆炸')}
+                onClick={() => {
+                  sound.unlock();
+                  setBlastKey((k) => k + 1);
+                  setReveal(0);
+                }}
+              >
+                <RotateCcw size={15} />
+              </button>
+            </div>
+
+            <div className={`nuclear-score ${report.index < 25 ? 'dud-score' : ''}`}>
               <div>
-                <span>行业当量 / CHAIR-TON</span>
+                <span>{tr('核爆当量 / TNT')}</span>
                 <strong>
-                  {reveal >= 5 ? report.tons : '···'}
-                  <small>椅吨</small>
+                  {reveal >= 5 ? yieldParts(report.tons, locale).value : '···'}
+                  <small>{yieldParts(report.tons, locale).unit}</small>
                 </strong>
+                <em className="yield-analogy">
+                  {reveal >= 5
+                    ? yieldAnalogy(report.index, report.tons, locale)
+                    : tr('正在检测竞争对手坐姿…')}
+                </em>
               </div>
-              <div>
-                <span>核椅指数</span>
+              <div className="score-idx-box">
+                <span>{tr('核爆指数')}</span>
                 <b>
                   {reveal >= 5 ? report.index : '—'}
                   <small> / 100</small>
                 </b>
               </div>
             </div>
+
             <p className="nuclear-quote">
-              {reveal >= 5 ? report.quote : '正在检测竞争对手坐姿…'}
+              {reveal >= 5 ? `“${tr(report.quote)}”` : tr('正在检测竞争对手坐姿…')}
             </p>
+
             <div className="reveal-benchmarks">
               {DIMS.map((d, i) => (
                 <div key={d}>
-                  <span>{LABELS[d]}</span>
+                  <span>{tr(LABELS[d])}</span>
                   <b>{reveal > i ? report.scores[d] : '—'}</b>
                   <small>
                     {reveal > i
-                      ? `${signed(report.scores[d] - report.previous[d])}`
-                      : '评测中'}
+                      ? signed(report.scores[d] - report.previous[d])
+                      : '…'}
                   </small>
                 </div>
               ))}
             </div>
-            <div className="report-deltas">
-              <span>市场份额 {signed(report.shareDelta)}%</span>
-              <span>
-                {report.priceDrop > 0
-                  ? `API 价格 -${report.priceDrop}%`
-                  : report.open
-                    ? '开放权重'
-                    : '闭源 API'}
-              </span>
-              <span>安全 {report.safety}</span>
-            </div>
-            <div className="share-actions">
+
+            {/* Auto-generated AI-community fake reactions */}
+            {reveal >= 5 && (
+              <div className="fake-comments-box">
+                <div className="fake-comments-title">
+                  💬 {tr('AI 圈实时热评')}
+                </div>
+                {activeComments.map((cm) => (
+                  <div className="fake-comment" key={cm.handle}>
+                    <span className={`cm-tag cm-${cm.tag.toLowerCase()}`}>
+                      {cm.tag}
+                    </span>
+                    <div>
+                      <b>{cm.handle}</b>
+                      <p>{cm.text}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Multi-channel Viral Export Matrix (GIF / WeChat / Xiaohongshu / X) */}
+            <div className="viral-export-grid">
               <button
+                type="button"
                 className="primary compact"
-                disabled={busy}
-                onClick={() => void shareTask('image')}
+                disabled={!!busyLabel}
+                onClick={() => void generateExport('gif')}
               >
-                <Download size={16} />
-                保存战报
+                <Film size={16} />
+                {busyLabel || tr('核爆动图 GIF')}
               </button>
               <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => void shareTask('share')}
+                type="button"
+                className="secondary sticker-btn"
+                disabled={!!busyLabel}
+                onClick={() => void generateExport('sticker')}
               >
-                <ArrowUpRight size={16} />
-                分享
+                <Smile size={16} />
+                {tr('微信表情包')}
               </button>
               <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => void shareTask('link')}
+                type="button"
+                className="secondary xhs-btn"
+                disabled={!!busyLabel}
+                onClick={() => void generateExport('portrait')}
               >
-                <Globe size={16} />
-                挑战链接
+                <ImageIcon size={16} />
+                {tr('小红书 3:4')}
               </button>
               <button
-                className="icon-button"
-                aria-label="再看一次爆炸"
-                title="再看一次爆炸"
-                onClick={() => {
-                  setBlastKey((k) => k + 1);
-                  boom();
-                }}
+                type="button"
+                className="secondary x-btn"
+                disabled={!!busyLabel}
+                onClick={() => void generateExport('landscape')}
               >
-                <RotateCcw size={18} />
+                <Share2 size={16} />
+                {tr('X 横版 16:9')}
               </button>
             </div>
+
             <div className="report-bottom">
+              <div className="report-copy-links">
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => void copyShare('link')}
+                >
+                  <Globe size={14} />
+                  {tr('短挑战链接')}
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => void copyShare('text')}
+                >
+                  <Copy size={14} />
+                  {tr('复制战报文案')}
+                </button>
+              </div>
               <button
-                className="text-button"
-                onClick={() => void shareTask('text')}
+                type="button"
+                className="primary compact back-chair-btn"
+                onClick={closeReport}
               >
-                复制战报文案
-              </button>
-              <button className="text-button" onClick={closeReport}>
-                {reportQueue.length ? '下一条竞品警报' : '回到我的椅子'}{' '}
+                {reportQueue.length
+                  ? tr('下一条竞品警报')
+                  : tr('回到我的椅子')}
                 <ArrowRight size={15} />
               </button>
             </div>
           </div>
         )}
       </ModalBox>
+
+      {previewModal}
       {toastView}
     </div>
   );
 }
 
 function Help({ open, close }: { open: boolean; close: () => void }) {
+  const { tr, locale } = useI18n();
   return (
     <ModalBox
       open={open}
       onClose={close}
-      title="三十秒，学会做 CEO。"
-      description="目标：活过 24 个月，或者提前完成真正的 AGI。"
+      title={tr('三十秒，学会做 CEO。')}
+      description={
+        locale === 'zh'
+          ? '目标：从 2022 经营到 2032（标准局 40 季 / 史诗局 120 月），或提前达成真正的 AGI。'
+          : 'Goal: survive 2022–2032 (Standard 40 Q / Epic 120 M), or unlock true AGI early.'
+      }
       wide
     >
       <ol className="help-steps">
         <li>
           <span>01</span>
           <div>
-            <b>每月做两个重要决定</b>
+            <b>{tr('每月做两个重要决定')}</b>
             <p>
-              立项、训练、招人、融资、营销、产品化、安全测试或科技升级，都需要行动点。新闻事件和内部
-              Eval 不消耗行动。
+              {tr(
+                '立项、训练、招人、融资、营销、产品化、安全测试或科技升级，都需要行动点。新闻事件和内部 Eval 不消耗行动。',
+              )}
             </p>
           </div>
         </li>
         <li>
           <span>02</span>
           <div>
-            <b>憋模型，也要看账单</b>
+            <b>{tr('憋模型，也要看账单')}</b>
             <p>
-              立项后，研发在月末自动推进。进度达到 65%
-              可抢跑，训满能力更完整。Eval 花 $5M，显示随训练变化的预测区间。
+              {tr(
+                '立项后，研发在月末自动推进。进度达到 65% 可抢跑，训满能力更完整。Eval 花 $5M，显示随训练变化的预测区间。',
+              )}
             </p>
           </div>
         </li>
         <li>
           <span>03</span>
           <div>
-            <b>点击发布，让行业坐不住</b>
+            <b>{tr('点击发布，让行业坐不住')}</b>
             <p>
-              挑选开源策略、API
-              价格和免费额度。开发者、消费者、企业偏好不同；高分不保证高利润。发布消耗
-              1 个行动点。
+              {locale === 'zh'
+                ? '挑选预设策略或自定义开源/定价/免费额度。发布后会触发核椅瘫坐像素动图，支持一键导出 GIF、1:1 微信表情包、小红书 3:4 与 X 16:9 战报！'
+                : 'Pick a quick preset or custom pricing. Launches trigger an animated nuclear chair slump exportable as GIF, 1:1 sticker, 3:4 & 16:9 cards!'}
             </p>
           </div>
         </li>
         <li>
           <span>04</span>
           <div>
-            <b>月末，轮到现实发言</b>
+            <b>{tr('月末，轮到现实发言')}</b>
             <p>
-              收支结算、对手发新模型、服务器过载、董事会耐心都会变化。现金、信任或耐心耗尽会提前结束。
+              {tr(
+                '收支结算、对手发新模型、服务器过载、董事会耐心都会变化。现金、信任或耐心耗尽会提前结束。',
+              )}
             </p>
           </div>
         </li>
       </ol>
       <div className="help-notes">
         <p>
-          <b>胜利路线：</b>真正 AGI、全球垄断、开源统治、最赚钱公司。也可能是
-          PPT AGI、破产、被董事会踢走，或者成功活到第 24 月。
+          <b>{tr('胜利路线：')}</b>
+          {locale === 'zh'
+            ? '真正 AGI、全球垄断、开源统治、最赚钱公司。也可能是 PPT AGI、破产、被董事会踢走，或活满十年。'
+            : 'True AGI, global monopoly, open-source dominance, or highest profit. Watch out for PPT AGI, bankruptcy, or board removal.'}
         </p>
         <p>
-          <b>每日挑战：</b>以 UTC
-          日期划分。相同行业种子固定新闻顺序、算力环境和竞品发布时间；经营选择影响技术追赶与结果。
-        </p>
-        <p>
-          <b>战报分享：</b>
-          图片在浏览器直接生成。挑战链接包含种子和全部决策，可重新计算完整战报。本地排行榜只记录这台设备。
+          <b>{tr('战报分享：')}</b>
+          {locale === 'zh'
+            ? '所有 GIF 与 PNG 均在浏览器本地生成。微信/小红书内置浏览器可直接长按预览图保存；战报右下角二维码支持扫码同种子挑战。'
+            : 'All GIFs and PNGs render locally in your browser. Long-press previews in mobile apps to save, or scan QR codes for same-seed challenges.'}
         </p>
       </div>
     </ModalBox>
   );
 }
+
 function CashChart({ game }: { game: GameState }) {
+  const { tr } = useI18n();
   const data = game.ledger;
   if (!data.length)
     return (
       <div className="chart-empty">
-        第一个月结算后，这里会记录你的现金曲线。
+        {tr('第一个月结算后，这里会记录你的现金曲线。')}
       </div>
     );
-  const max = Math.max(200, ...data.map((x) => x.cash));
-  const points = [{ month: 0, cash: 180 }, ...data]
-    .map((x) => `${30 + (x.month / 24) * 640},${150 - (x.cash / max) * 125}`)
+  const startingCash = originById(game.origin).resources.cash;
+  const max = Math.max(startingCash, 200, ...data.map((x) => x.cash));
+  const total = duration(game);
+  const points = [{ month: 0, cash: startingCash }, ...data]
+    .map(
+      (x) => `${30 + (x.month / total) * 640},${150 - (x.cash / max) * 125}`,
+    )
     .join(' ');
   return (
     <div className="cash-chart">
-      <svg viewBox="0 0 700 190" aria-label="现金随月份变化曲线">
-        <title>现金随月份变化曲线</title>
+      <svg viewBox="0 0 700 190" aria-label={tr('现金随月份变化曲线')}>
+        <title>{tr('现金随月份变化曲线')}</title>
         <path
           d="M30 25H670M30 87H670M30 150H670"
           stroke="#d7dacf"
@@ -2100,36 +3296,18 @@ function CashChart({ game }: { game: GameState }) {
           strokeLinejoin="round"
         />
         <text x="30" y="179">
-          M01
+          2022
         </text>
-        <text x="330" y="179">
-          M12
+        <text x="332" y="179">
+          2027
         </text>
-        <text x="642" y="179">
-          M24
+        <text x="635" y="179">
+          2032
         </text>
         <text x="40" y="18">
-          现金 / M
+          {tr('现金 / M')}
         </text>
       </svg>
     </div>
   );
-}
-function actionLabel(a: Action) {
-  switch (a.type) {
-    case 'start':
-      return `立项 ${a.name} · ${SCALES[a.scale].name} · ${a.focus.map((d) => LABELS[d]).join(' + ')}`;
-    case 'act':
-      return ACTIONS[a.action].name;
-    case 'tech':
-      return `解锁 ${TECHS.find((t) => t.id === a.id)?.name}`;
-    case 'event':
-      return `处理新闻 · 选择 ${String.fromCharCode(65 + a.choice)}`;
-    case 'release':
-      return `发布模型 · ${a.policy.open ? '开源' : '闭源'} · ${a.policy.price} · 免费 ${a.policy.free}%`;
-    case 'endMonth':
-      return '月末结算';
-    case 'agi':
-      return `AGI 决策 · ${a.choice === 'announce' ? '立即宣布' : a.choice === 'test' ? '独立评测' : '先做好产品'}`;
-  }
 }

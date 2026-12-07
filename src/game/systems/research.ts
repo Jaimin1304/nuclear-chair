@@ -1,55 +1,76 @@
 import {
   DIMS,
+  PACES,
   average,
   clamp,
   type GameState,
   type Scale,
   type Scores,
 } from '../state';
-import { TECHS } from '../content/techs';
+import { TECHS, techBonus } from '../content/techs';
+import { technologyEffects } from './technology';
 import { random } from '../rng';
+import { founderMode } from './origins';
+
 export const SCALES = {
   small: {
     name: '小步快跑',
     cost: 18,
     work: 68,
     bonus: 8,
-    description: '约 2 个月 · 低成本试水',
+    description: '低成本快速试水',
   },
   medium: {
     name: '主流规模',
     cost: 42,
     work: 115,
     bonus: 18,
-    description: '约 3 个月 · 能力与成本平衡',
+    description: '能力与成本平衡',
   },
   moon: {
     name: '登月计划',
     cost: 78,
     work: 175,
     bonus: 29,
-    description: '约 5 个月 · 赌一颗大的',
+    description: '赌一颗大的',
   },
 };
+
 export const researchCost = (s: GameState, scale: Scale) =>
   Math.round(
     SCALES[scale].cost *
       s.environment.gpu *
-      (s.technologies.includes('distill') ? 0.8 : 1),
+      (s.technologies.includes('distill') ? 0.8 : 1) *
+      (s.originState.nextDiscount ? 0.75 : 1) *
+      technologyEffects(s).researchCost,
   );
+
 export const researchSpeed = (s: GameState) =>
-  24 + s.resources.talent * 0.65 + s.resources.compute * 0.22;
+  (24 +
+    s.resources.talent * 0.65 +
+    s.resources.compute * 0.22 +
+    Math.min(45, s.originState.contributors * 0.35)) *
+  PACES[s.pace].speedMultiplier *
+  (founderMode(s) ? 1.2 : 1) *
+  technologyEffects(s).researchSpeed;
+
 export function potential(s: GameState, scale: Scale, focus: string[]): Scores {
   const old = s.models.at(-1)?.scores;
   const best = Math.max(...s.rivals.map((r) => average(r.scores)));
   const catchup = old && best - average(old) > 12 ? 4 : 0;
   return Object.fromEntries(
     DIMS.map((d) => {
-      const tech = TECHS.filter(
-        (t) =>
-          s.technologies.includes(t.id) && (!t.dimension || t.dimension === d),
-      ).reduce((n, t) => n + t.bonus, 0);
-      const jitter = random(s.seed, `research:${s.models.length}:${d}`) * 8 - 4;
+      const tech = TECHS.filter((t) => s.technologies.includes(t.id)).reduce(
+        (n, t) => n + techBonus(t, d),
+        0,
+      );
+      const jitter =
+        random(
+          s.seed,
+          `research:${s.models.length}:${d}:${s.originState.insightUses}`,
+        ) *
+          8 -
+        4;
       return [
         d,
         clamp(
@@ -59,6 +80,7 @@ export function potential(s: GameState, scale: Scale, focus: string[]): Scores {
               SCALES[scale].bonus +
               s.resources.talent * 0.22 +
               tech +
+              (s.originState.theory ? 3 : 0) +
               (focus.includes(d) ? 10 : 0) +
               jitter +
               catchup,
@@ -70,10 +92,11 @@ export function potential(s: GameState, scale: Scale, focus: string[]): Scores {
     }),
   ) as Scores;
 }
+
 export function projectedScores(s: GameState): Scores | null {
   const p = s.project;
   if (!p) return null;
-  const readiness = clamp(p.work / p.required, 0.0, 1);
+  const readiness = clamp(p.work / p.required, 0, 1);
   return Object.fromEntries(
     DIMS.map((d) => [
       d,
@@ -81,6 +104,7 @@ export function projectedScores(s: GameState): Scores | null {
     ]),
   ) as Scores;
 }
+
 export const agiReadiness = (s: GameState) => {
   const m = s.models.at(-1);
   return [

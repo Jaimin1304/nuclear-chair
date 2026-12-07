@@ -1,0 +1,19 @@
+{
+  "name": "核椅畏：AI大亨模拟器",
+  "short_name": "核椅畏",
+  "description": "2022–2032 AI 研发物语：烧钱、发模型，把竞争对手炸回椅子里。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#b5edff",
+  "theme_color": "#8a62cf",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

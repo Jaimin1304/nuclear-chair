@@ -1,4 +1,6 @@
 import type { Action, GameState } from '../game/state';
+import { translator, type Locale } from '../i18n';
+import { gameDate, duration } from '../game/presentation';
 interface ModelContext {
   registerTool(
     tool: {
@@ -15,13 +17,19 @@ interface ModelContext {
 export function registerGameTools(
   read: () => GameState | null,
   dispatch: (a: Action) => GameState,
+  locale: Locale = 'zh',
 ) {
+  const tr = translator(locale);
   const context = (document as Document & { modelContext?: ModelContext })
     .modelContext;
   if (!context?.registerTool) return;
   const lifecycle = new AbortController();
   const summary = (s: GameState) => ({
     month: s.month,
+    date: gameDate(s),
+    duration: duration(s),
+    origin: s.origin,
+    originState: s.originState,
     actions: s.ap,
     resources: s.resources,
     project: s.project
@@ -46,7 +54,7 @@ export function registerGameTools(
       annotations: { readOnlyHint: true, untrustedContentHint: false },
       execute: () => {
         const s = read();
-        return s ? summary(s) : { status: '在标题页，请先创办公司' };
+        return s ? summary(s) : { status: tr('在标题页，请先创办公司') };
       },
     },
     {
@@ -60,7 +68,7 @@ export function registerGameTools(
           action: {
             type: 'object',
             description:
-              'Game Action: start(name,scale,focus); act(action); tech(id); event(choice); release(policy); agi(choice); endMonth。',
+              'Game Action: start(name,scale,focus); act(action); tech(id); event(choice); release(policy); agi(choice); origin(skill); pivot(focus); cancel; endMonth.',
             properties: {
               type: {
                 enum: [
@@ -70,6 +78,9 @@ export function registerGameTools(
                   'event',
                   'release',
                   'agi',
+                  'origin',
+                  'pivot',
+                  'cancel',
                   'endMonth',
                 ],
               },
@@ -88,7 +99,7 @@ export function registerGameTools(
           !('action' in input) ||
           Object.keys(input).some((k) => k !== 'action')
         )
-          throw new Error('需要一个 action 对象。');
+          throw new Error(tr('需要一个 action 对象。'));
         const next = dispatch((input as { action: Action }).action);
         await new Promise<void>((resolve) => {
           if (typeof requestAnimationFrame === 'function')
@@ -102,7 +113,14 @@ export function registerGameTools(
   for (const definition of definitions) {
     try {
       void Promise.resolve(
-        context.registerTool(definition, { signal: lifecycle.signal }),
+        context.registerTool(
+          {
+            ...definition,
+            title: tr(definition.title),
+            description: tr(definition.description),
+          },
+          { signal: lifecycle.signal },
+        ),
       ).catch(() => {});
     } catch {
       /* Unsupported experimental implementation: game still works. */

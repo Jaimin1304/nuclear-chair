@@ -1,7 +1,11 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 @import './game.css';
 :root {
+  /* Shared small-text sizes: metadata 14px, labels and descriptions 15px. */
+  --font-ui-caption: 0.875rem;
+  --font-ui-small: 0.9375rem;
   --background: #f3f3ee;
   --foreground: #20231e;
   --card: #fff;
@@ -108,12 +112,12 @@ p {
   font-size: 25px;
 }
 .brand small {
-  font-size: 12px;
+  font-size: var(--font-ui-caption);
   letter-spacing: 1px;
 }
 .brand > span {
   margin-left: auto;
-  font-size: 13px;
+  font-size: var(--font-ui-small);
   color: var(--quiet);
 }
 .start-layout {
@@ -124,7 +128,7 @@ p {
   padding: 66px 0;
 }
 .eyebrow {
-  font-size: 13px;
+  font-size: var(--font-ui-small);
   letter-spacing: 1px;
 }
 .start-layout h1 {
@@ -149,13 +153,13 @@ p {
   max-width: 470px;
 }
 .start-layout label {
-  font-size: 14px;
+  font-size: var(--font-ui-small);
   display: grid;
   gap: 8px;
 }
 .start-facts {
   margin-top: 20px;
-  font-size: 13px;
+  font-size: var(--font-ui-small);
   color: var(--quiet);
 }
 .start-art {
@@ -180,7 +184,7 @@ p {
   top: 24px;
   left: 24px;
   font-family: monospace;
-  font-size: 12px;
+  font-size: var(--font-ui-caption);
 }
 .start-art > p {
   position: absolute;
@@ -189,14 +193,14 @@ p {
   right: 24px;
   border-top: 1px solid #20231e66;
   padding-top: 20px;
-  font-size: 14px;
+  font-size: var(--font-ui-small);
 }
 .start-screen footer {
   border-top: 1px solid var(--line);
   padding-top: 22px;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--font-ui-caption);
   color: var(--quiet);
 }
 @media (max-width: 750px) {

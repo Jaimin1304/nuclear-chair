@@ -33,10 +33,10 @@ function trained() {
     s = step(s, { type: 'act', action: 'boost' });
   return s;
 }
-void test('content has 40 distinct events, 15 acyclic technologies and 8 endings', () => {
+void test('content has 40 distinct events, 24 acyclic technologies and 8 endings', () => {
   assert.equal(EVENTS.length, 40);
   assert.equal(new Set(EVENTS.map((e) => e.id)).size, 40);
-  assert.equal(TECHS.length, 15);
+  assert.equal(TECHS.length, 24);
   assert.equal(Object.keys(ENDINGS).length, 8);
   for (const e of EVENTS) {
     assert.equal(e.choices.length, 2);
@@ -200,6 +200,8 @@ void test('event and rival release schedules do not drift with player actions', 
   a.patience = 100;
   b.patience = 100;
   for (let month = 1; month <= 9; month++) {
+    a.patience = 100;
+    b.patience = 100;
     assert.equal(a.eventId, b.eventId);
     assert.deepEqual(a.environment, b.environment);
     a = resolve(a);
@@ -260,7 +262,7 @@ void test('all ending conditions work, AGI requires multiple gates, and testing 
   s.resources.trust = 80;
   assert.equal(step(s, { type: 'agi', choice: 'announce' }).ending, 'agi');
   let tested = step(s, { type: 'agi', choice: 'test' });
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 2; i++)
     tested = step(resolve(tested), { type: 'endMonth' });
   assert(tested.agiVerified);
   assert.equal(tested.agiTest, 0);
@@ -300,13 +302,13 @@ void test('64 complete campaigns preserve economy and market invariants across s
   let best = 0;
   for (const strategy of ['balanced', 'open', 'agi', 'profit'] as const) {
     for (let seed = 0; seed < 16; seed++) {
-      const s = play(`simulation-${seed}`, strategy);
+      const s = play(`simulation-${seed}`, strategy, 'garage', 'standard');
       stats[s.ending!] = (stats[s.ending!] ?? 0) + 1;
-      if (s.month === 24 || s.ending === 'agi') survived++;
+      if (s.month === 40 || s.ending === 'agi') survived++;
       best = Math.max(best, s.maxTons);
-      assert(s.month <= 24);
+      assert(s.month <= 40);
       assert(s.ap >= 0 && s.ap <= 2);
-      assert(s.history.length <= 500);
+      assert(s.history.length <= 2000);
       assert(s.models.length > 0);
       for (const v of Object.values(s.resources)) assert(Number.isFinite(v));
       for (const m of Object.values(s.market)) {
@@ -321,19 +323,31 @@ void test('64 complete campaigns preserve economy and market invariants across s
     }
   }
   console.log(
-    'Balance simulation:',
+    'Balance simulation (standard 40Q):',
     JSON.stringify({ campaigns: 64, survived, best, stats }),
   );
   assert(survived >= 48, 'The game should be survivable with sensible play');
-  assert(best >= 60, 'Strong play should produce a satisfying nuclear release');
+  assert(
+    best >= 1_000_000,
+    'Strong play should produce a megaton-class release',
+  );
   assert(
     Object.hasOwn(stats, 'agi'),
     'A real AGI must be reachable in a full, unmodified campaign',
   );
 });
-void test('market monopoly is achievable through a full legal campaign', () => {
-  const s = play('simulation-1', 'monopoly');
-  assert.equal(s.ending, 'monopoly');
-  assert.equal(s.month, 24);
-  assert.deepEqual(replay(s.seed, s.company, s.series, s.mode, s.history), s);
+void test('epic 120-month campaigns and monopoly replay deterministically', () => {
+  const mono = play('simulation-1', 'monopoly', 'garage', 'epic');
+  assert.equal(mono.ending, 'monopoly');
+  assert.equal(mono.month, 120);
+  assert.deepEqual(
+    replay(mono.seed, mono.company, mono.series, mono.mode, mono.history, mono.origin, mono.pace),
+    mono,
+  );
+  const std = play('std-1', 'balanced', 'garage', 'standard');
+  assert.equal(std.month, 40);
+  assert.deepEqual(
+    replay(std.seed, std.company, std.series, std.mode, std.history, std.origin, std.pace),
+    std,
+  );
 });

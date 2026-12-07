@@ -3,14 +3,22 @@ import { createGame, disabledReason, step } from '../src/game/engine';
 import { TECHS } from '../src/game/content/techs';
 import { agiReadiness } from '../src/game/systems/research';
 import { finances } from '../src/game/systems/market';
-import type { Action, GameState } from '../src/game/state';
+import type { Action, GameState, OriginId } from '../src/game/state';
 export function play(
   seed: string,
-  strategy: 'balanced' | 'open' | 'agi' | 'profit' | 'monopoly' = 'balanced',
+  strategy:
+    | 'balanced'
+    | 'open'
+    | 'agi'
+    | 'profit'
+    | 'monopoly'
+    | 'science' = 'balanced',
+  origin: OriginId = 'garage',
+  pace: 'standard' | 'epic' = 'standard',
 ): GameState {
-  let s = createGame(seed, '自动化测试公司', 'TEST', 'free');
+  let s = createGame(seed, 'Automated Co', 'TEST', 'free', origin, pace);
   let iterations = 0;
-  while (!s.ending && iterations++ < 300) {
+  while (!s.ending && iterations++ < 1500) {
     const candidates: Action[] = [];
     if (!s.eventResolved) {
       const preferred = s.resources.cash > 45 ? 0 : 1;
@@ -21,19 +29,38 @@ export function play(
     } else if (s.ap > 0) {
       if (
         strategy === 'agi' &&
-        s.month >= 12 &&
+        s.month >= (pace === 'standard' ? 8 : 24) &&
         agiReadiness(s).every((g) => g.ready)
       )
         candidates.push({ type: 'agi', choice: 'announce' });
-      if (s.resources.cash < 45)
+      if (s.resources.cash < (strategy === 'monopoly' ? 75 : 45))
         candidates.push({ type: 'act', action: 'finance' });
+      if (s.project && origin === 'corporate')
+        candidates.push({ type: 'origin', skill: 'priority' });
+      if (s.project && origin === 'hacker')
+        candidates.push({ type: 'origin', skill: 'rogue' });
+      if (origin === 'university') {
+        candidates.push({ type: 'origin', skill: 'paper' });
+        if (s.models.length && !s.originState!.productGapClosed)
+          candidates.push({ type: 'origin', skill: 'productManager' });
+      }
+      if (origin === 'hacker' && s.models.length && s.resources.cash > 80)
+        candidates.push({ type: 'origin', skill: 'incorporate' });
       if (s.project && s.project.work >= s.project.required)
         candidates.push({
           type: 'release',
           policy: {
-            open: strategy === 'open' || strategy === 'monopoly',
+            open:
+              strategy === 'open' ||
+              strategy === 'monopoly' ||
+              origin === 'opensource',
             price: strategy === 'profit' ? 'premium' : 'low',
-            free: strategy === 'monopoly' ? 25 : strategy === 'open' ? 10 : 0,
+            free:
+              strategy === 'monopoly' && s.month >= 18
+                ? 25
+                : strategy === 'open'
+                  ? 10
+                  : 0,
           },
         });
       if (!s.project)
@@ -41,7 +68,12 @@ export function play(
           {
             type: 'start',
             name: `TEST-${s.models.length + 1}`,
-            scale: s.models.length === 0 ? 'medium' : 'moon',
+            scale:
+              s.models.length === 0
+                ? ['university', 'opensource', 'hacker'].includes(origin)
+                  ? 'small'
+                  : 'medium'
+                : 'moon',
             focus:
               strategy === 'agi'
                 ? ['reasoning', 'agent']
@@ -61,6 +93,11 @@ export function play(
         candidates.push({ type: 'act', action: 'safety' });
       if (s.resources.talent < 22)
         candidates.push({ type: 'act', action: 'recruit' });
+      if (strategy === 'science' && s.models.length >= 2) {
+        for (const t of TECHS)
+          if (s.resources.cash > t.cost + f.expense * 3)
+            candidates.push({ type: 'tech', id: t.id });
+      }
       if (strategy === 'agi')
         for (const id of [
           'data',

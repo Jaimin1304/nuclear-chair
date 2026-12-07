@@ -13,10 +13,9 @@
   },
   "include": [
     "src/game/**/*.ts",
-    "src/services/save.ts",
-    "src/services/share.ts",
-    "src/services/webmcp.ts",
-    "src/ui/NuclearChair/scene.ts",
+    "src/services/*.ts",
+    "src/i18n/*.ts",
+    "src/ui/NuclearChair/animator.ts",
     "tests/**/*.ts"
   ]
 }

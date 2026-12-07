@@ -1,78 +1,51 @@
-# 核椅 Nuclear Chair
+# 核椅畏：AI大亨模拟器
 
-一个关于烧钱、发模型，以及把竞争对手炸回椅子里的 AI 公司模拟器。
+**NUCLEAR CHAIR: An AGI Odyssey**
 
-这是依据工作区 `../DESIGN.md` 完成的 v0.1 游戏。不是仪表盘演示：每一个决策都会进入独立游戏引擎，实际改变资源、研发、市场或结局。
+一个关于烧钱、训模型，以及把竞争对手炸回椅子里的开罗风像素 AI 公司模拟器。  
+纯静态前端网页小游戏，零后端、零账号，可直接托管在 **GitHub Pages**，手机浏览器 / 微信 / 小红书 / X 点开即玩。
 
-## 开始运行
+> 开发与设计文档入口：[docs/README.md](docs/README.md) · 当前进度：[docs/roadmap/status.md](docs/roadmap/status.md) · GitHub Pages 上线步骤：[docs/guides/deploy-github-pages.md](docs/guides/deploy-github-pages.md)
 
-需要 Node.js 22.13+，推荐 Node.js 24。首次使用：
+## 核心特色
+
+- **2022–2032 十年 AI 竞赛 · 双节奏模式**
+  - **标准局（默认）**：40 回合（每回合 1 季度，`2022 Q1 → 2031 Q4`），约 10–15 分钟爽完一局。
+  - **史诗局**：120 回合（每回合 1 个月，`2022-01 → 2031-12`），适合深度长线经营。
+- **「核椅瘫坐」Canvas 2D 6 阶段像素动图**：暴风前夕 → 白闪顿帧剪影 → 8 档蘑菇云 → 椅背后仰滑退与杂物横飞 → 余震循环。高当量（≥85）触发**三家竞品 CEO 同屏连环翻椅**，低分哑弹（<25）触发**像素乌鸦 + 财务账单**喜剧反差。
+- **多渠道一键导出（纯浏览器零后端）**
+  - **🎬 核爆动图 GIF**（`480×416` 循环 GIF89a，适合 X / 微信 / 微博 / Discord）
+  - **😂 微信表情包 GIF**（`360×360` 1:1 循环，带粗体梗字幕，微信内可长按收藏）
+  - **📕 小红书 / 朋友圈 3:4 战报 PNG**（`1080×1440`，零紫边，含 **AI 圈网友假热评** + **扫码同种子挑战二维码**）
+  - **𝕏 横版 16:9 战报 PNG**（`1200×675`，单图信息流不裁切）
+  - **短挑战链接**（约 70–110 字符，微信 / 小红书 / X 不截断）+ 微信/内置浏览器**长按存图预览浮层**。
+- **手机竖屏单手体验**：`100dvh` 固定视口、吸顶紧凑资源栏、底部拇指行动栏与 5 项导航栏、首屏实时动画一键开玩、发布策略 3 套一键预设、秘书智能推荐角标。
+- **五种起源 × 六家死对头 × 四阶 24 项科技 × 8-bit 合成音效**：全角色独立像素 CEO 造型与头像，完整中英双语 + 本地打包 `Fusion Pixel` 像素字体，支持 PWA 添加到主屏幕。
+
+## 本地运行与验证
+
+需要 Node.js 22.13+（推荐 24）：
 
 ```powershell
-cd "D:\Dev\Nuclear Chair\game"
-npm ci
-npm run dev
+cd "D:\Dev\Nuclear Chair"
+npm install
+npm run dev          # 本地热更新开发（默认 http://localhost:5173/）
 ```
 
-访问终端打印的本地地址，默认 `http://localhost:3000/`。不要直接双击源码文件。若本机已占用端口，以终端地址为准。
+校验与构建：
 
 ```powershell
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm start
+npm run typecheck    # TypeScript 类型检查
+npm run lint         # Oxlint 静态检查
+npm test             # 引擎、GIF89a、QR 码、双语与启动会话测试
+npm run build        # 生成纯静态产物 dist/（可直接部署到 GitHub Pages）
+npm run preview      # 本地预览 dist/
 ```
 
-`npm start` 使用已经构建的 Cloudflare Worker 产物。开发和测试不需要 API Key，不会调用真实 LLM、图像生成或付费服务。游戏逻辑全部在浏览器运行；Worker 只提供网页资源。
+## 部署到 GitHub Pages
 
-## 已实现内容
+已内置 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)（相对路径 `base: './'`）。将代码推送到 GitHub 仓库 `main` 分支，在 **Settings → Pages → Source** 选择 **GitHub Actions** 即可自动上线。详细命令见 [docs/guides/deploy-github-pages.md](docs/guides/deploy-github-pages.md)。
 
-- 24 个月的经营循环，每月两个行动点、五项资源、资金与服务负载结算。
-- 三种研发规模、五个能力维度、两个研发重点、内部 Eval、追加训练与提前发布。
-- 开源/闭源、三档定价、三档免费额度；开发者、消费者与企业三个独立市场。
-- Crown Labs、DeepCurrent、CommonMind、Titan Cloud 四家原创竞品，固定种子发布日程、技术追赶与核椅反击。
-- 40 个手写双选事件、15 项带前置依赖的科技、8 个结局。
-- 推理、Agent、自主学习、泛化、安全与信任共同决定 AGI；可先做三个月独立评测。
-- 程序化分层办公室、6 档爆炸、8 档坐姿、逐项揭榜、震动、可选音效、减少动态效果支持。
-- 1200×1340 PNG 战报，系统图片分享及桌面复制/下载回退；每张战报可以附带完整决策和同种子挑战。
-- UTC 每日行业线、自由种子、无输入随机种子、从分享结果发起同种子挑战。
-- 自动存档、JSON 导入导出、由决策历史重放验证的存档与分享结果。
-- 本地成绩记录、结局解锁外观、手机布局、键盘可访问控件和玩法手册。
+## 许可与致谢
 
-## 操作建议
-
-第一月先立项主流模型，用第二个行动招人或改善研发。立项后每个月末自动训练；无需每月再次点击训练。进度到 65% 可抢跑，训满则能力和安全性更完整。发布需要保留一个行动点。
-
-不要只看跑分。高价会影响需求，免费额度会减少付费，开源会提升传播但降低变现，算力不足会限制收入。现金不足时融资，但创始人股权和董事会耐心都有限。
-
-## 代码结构
-
-```text
-app/                   网页入口、全局主题和响应式样式
-src/game/
-  state.ts             类型、资源、行动、模型与战报
-  rng.ts               稳定哈希与独立随机流
-  engine.ts            createGame / step / replay，唯一状态入口
-  content/             事件、科技、竞品、结局数据
-  systems/             研发、市场、收支、发布与竞品规则
-src/ui/
-  Game.tsx             CEO 控制台及可访问的弹窗流程
-  NuclearChair/scene.ts 原创分层矢量场景
-src/services/          存档、PNG、分享、可选 WebMCP 适配
-tests/                 规则、存档、重放及完整对局测试
-docs/                  数值规则、设计对应关系和验证记录
-```
-
-`step(state, action)` 不修改输入；所有游戏随机数都由 `seed + 语义键` 派生，游戏引擎不依赖 React、浏览器存储或系统时钟。只在新建自由局时使用浏览器随机数，在选每日种子时读取当前 UTC 日期。
-
-## 分享与存档边界
-
-- 自动存档只在当前设备和当前站点域名有效。切换本地/线上地址时请先导出 JSON，再导入。
-- 排名明确为**本地纪录**，没有全球联网排行榜或防作弊服务。
-- 分享 URL 携带公司名、模型系列和完整决策记录，接收方重新运行引擎计算结果；不上传存档到数据库。
-- 链接可能较长。社交平台若截断链接，可以直接分享 PNG 或导出的 JSON。分享图片本身不依赖任何账号。
-- Sites 私有发布只有站点所有者可访问。要让朋友打开链接，需要站点所有者将站点发布给相应受众，或将项目自行部署到可访问的网址。
-- 游戏版本号属于回放协议。正式发布后修改数值或事件顺序时应升级版本，或维护旧引擎适配，避免旧战报被新规则重新解释。
-
-完整规则见 [RULES.md](docs/RULES.md)，验证与范围见 [IMPLEMENTATION.md](docs/IMPLEMENTATION.md)。
+字体使用 [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) 12px proportional（SIL OFL 1.1），许可文件保存在 `public/fonts/`；所有游戏内容均为虚构与行业幽默自嘲。

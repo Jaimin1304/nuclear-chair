@@ -38,3 +38,6 @@ next-env.d.ts
 /work/
 /.test-build/
 *.tsbuildinfo
+
+# project-local npm cache
+/.npm-cache/

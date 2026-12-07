@@ -1,4 +1,5 @@
-import type { EndingId } from '../state';
+import type { EndingId, GameState } from '../state';
+
 export const ENDINGS: Record<
   EndingId,
   { title: string; tag: string; quote: string; description: string }
@@ -53,8 +54,27 @@ export const ENDINGS: Record<
   survivor: {
     title: '活着，就已经赢了',
     tag: 'STILL IN THE CHAIR',
-    quote: '24 个月过去了，你还坐在这把椅子上。',
+    quote: '十年过去了，你还坐在这把椅子上。2032 年，AGI 仍然只差六个月。',
     description:
       '你在价格战、融资与研究的不确定性中活了下来。下一次，也许可以炸得更响。',
   },
 };
+
+export function endingFor(s: GameState) {
+  if (!s.ending) return null;
+  if (
+    s.origin === 'opensource' &&
+    s.openReleases >= 3 &&
+    s.market.developers.player >= 40 &&
+    ['opensource', 'monopoly'].includes(s.ending)
+  )
+    return {
+      title: '许可证统治世界',
+      tag: 'LICENSE TO CHANGE THE WORLD',
+      quote:
+        '没人知道你的公司到底靠什么赚钱。但全世界的 AI 都有一部分代码来自你。',
+      description:
+        '你的开放权重和社区生态成为行业基础设施。每一次 git clone，都是一张新的选票。',
+    };
+  return ENDINGS[s.ending];
+}

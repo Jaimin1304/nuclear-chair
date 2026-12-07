@@ -1,0 +1,118 @@
+/* Natural-height dossiers remain readable as text wraps on small screens. */
+.rival-intel {
+  min-width: 0;
+  margin-block: 24px 32px;
+}
+.rival-intel .section-intro {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.intel-count {
+  padding: 8px 12px;
+  background: var(--lime);
+  border: 2px solid var(--ink);
+  white-space: nowrap;
+}
+.intel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.intel-card {
+  min-width: 0;
+  background: #fff9e8;
+  border: 3px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  overflow-wrap: anywhere;
+}
+.intel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--rival-color) 45%, white);
+  border-bottom: 3px solid var(--ink);
+}
+.intel-header > div {
+  flex: 1;
+  min-width: 100px;
+}
+.intel-header h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.intel-header small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--font-ui-small);
+}
+.intel-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #fff9e8;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 20px;
+}
+.intel-generation {
+  font-size: var(--font-ui-caption);
+  padding: 4px 6px;
+  background: #fff9e8;
+  border: 2px solid var(--ink);
+}
+.intel-body {
+  padding: 16px;
+  font-size: var(--font-ui-small);
+  line-height: 1.65;
+}
+.intel-body p {
+  margin: 0 0 12px;
+}
+.intel-body .intel-personality {
+  font-weight: bold;
+  color: var(--ink);
+}
+.intel-quirk {
+  border: 2px solid var(--ink);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--rival-color) 18%, #fff9e8);
+  margin-bottom: 12px;
+}
+.intel-quirk p {
+  margin: 4px 0 0;
+}
+.intel-forecast {
+  color: var(--ink);
+  font-weight: bold;
+}
+.intel-active {
+  background: #dcffdf;
+  border-left: 4px solid #256b43;
+  padding: 8px 10px;
+}
+.intel-latest {
+  border-top: 2px dashed #aa97c9;
+  padding-top: 12px;
+}
+.intel-legacy {
+  border: 2px dashed var(--ink);
+  background: #fff9e8;
+  padding: 12px;
+}
+@media (max-width: 760px) {
+  .intel-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .intel-body {
+    padding: 12px;
+  }
+  .intel-header {
+    padding: 12px;
+  }
+}

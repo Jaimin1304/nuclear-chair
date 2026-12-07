@@ -14,6 +14,11 @@ const run = spawnSync(
     '--test',
     '.test-build/tests/engine.test.js',
     '.test-build/tests/services.test.js',
+    '.test-build/tests/i18n.test.js',
+    '.test-build/tests/odyssey.test.js',
+    '.test-build/tests/technology.test.js',
+    '.test-build/tests/startup.test.js',
+    '.test-build/tests/rivals.test.js',
   ],
   { stdio: 'inherit' },
 );
