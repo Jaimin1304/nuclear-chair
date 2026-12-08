@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step } from '../src/game/engine';
+import { AGI_TECH_IDS, closeTechPrerequisites } from '../src/game/content/techs';
 import type { GameState, Price } from '../src/game/state';
 import {
   RIVAL_PROFILES,
@@ -109,4 +110,47 @@ void test('player release triggers benchmark reaction through the engine', () =>
     policy: { open: false, price: 'premium', free: 0 },
   });
   assert.equal(s.rivals[0].benchmarkPending, true);
+});
+
+void test('diplomacy snipe and ally mutate rival state and shift unified 4-axis discrete ideology (OSGR left, CEAB right)', () => {
+  let s = createGame('diplo-test', 'Co', 'C', 'free', 'garage', 'standard');
+  const crownBefore = s.rivals[0].nextRelease;
+  const govBefore = s.ideology.governance;
+  s = step(s, { type: 'diplomacy', rivalId: 'crown', kind: 'snipe' });
+  assert.equal(s.rivals[0].nextRelease, crownBefore + 1);
+  assert((s.rivals[0].techDelayUntil ?? 0) > s.month);
+  assert((s.rivals[0].agiClaimCooldownUntil ?? 0) > s.month);
+  // Snipe pushes RIGHT toward Elite (A, +1)
+  assert.equal(s.ideology.governance, govBefore + 1);
+  assert.throws(
+    () => step(s, { type: 'diplomacy', rivalId: 'crown', kind: 'ally' }),
+    /冷却/,
+  );
+
+  // Ally pushes LEFT toward Grassroots (G, -1)
+  s.ap = 2;
+  const govBeforeAlly = s.ideology.governance;
+  s = step(s, { type: 'diplomacy', rivalId: 'titan', kind: 'ally' });
+  assert((s.rivals.find((r) => r.id === 'titan')!.allyUntil ?? 0) > s.month);
+  assert.equal(s.ideology.governance, govBeforeAlly - 1);
+});
+
+void test('rival claiming AGI first with ★AGI techs triggers rival_agi loss ending with a 50Mt report', () => {
+  let wonState: GameState | null = null;
+  for (let i = 0; i < 40; i++) {
+    const s = createGame(`race-loss-${i}`, 'Co', 'C', 'free', 'garage', 'standard');
+    s.month = 36;
+    const crown = s.rivals[0];
+    crown.technologies = closeTechPrerequisites([...AGI_TECH_IDS]);
+    crown.coreTechs = crown.technologies.length;
+    crown.trust = 85;
+    tickRivals(s);
+    if (s.ending === 'rival_agi') {
+      wonState = s;
+      break;
+    }
+  }
+  assert(wonState, 'Rival holding 4/4 ★AGI techs should claim and win');
+  assert.equal(wonState.agiWinnerId, 'crown');
+  assert.equal(wonState.reports.at(-1)?.index, 100);
 });

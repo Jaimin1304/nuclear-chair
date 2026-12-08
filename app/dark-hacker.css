@@ -1,0 +1,1324 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   NEON GREEN HACKER TERMINAL DARK MODE — 黑客团体 (data-origin="hacker")
+   Loaded LAST so every light paper fill, drawer, modal, button, TechTree
+   node, TalentHub card and HUD element flips to jet-black + neon green.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) {
+  --origin-color: #050a06;
+  --paper: #030604;
+  --background: #030604;
+  --ink: #39ff14;
+  --foreground: #54ff42;
+  --quiet: #38c454;
+  --line: #1d6b2d;
+  --lime: #39ff14;
+  --red: #ff5c77;
+  --card: #07100a;
+  --card-foreground: #54ff42;
+  --primary: #39ff14;
+  --primary-foreground: #030804;
+  --secondary: #0c1b11;
+  --secondary-foreground: #54ff42;
+  --muted: #0a160e;
+  --muted-foreground: #38c454;
+  --accent: #39ff14;
+  --accent-foreground: #030804;
+  --border: #2be03b;
+  --input: #08120b;
+  --ring: #39ff14;
+  color-scheme: dark;
+  color: #54ff42;
+  background-color: #030604;
+}
+
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) body {
+  background-color: #030604;
+  background-image:
+    linear-gradient(90deg, rgba(57, 255, 20, 0.065) 1px, transparent 1px),
+    linear-gradient(rgba(57, 255, 20, 0.065) 1px, transparent 1px);
+  color: #54ff42;
+}
+
+/* Base interactive controls */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) input,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) select,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) textarea {
+  background: #060e08 !important;
+  color: #63ff54 !important;
+  border-color: #2be03b !important;
+  box-shadow: inset 3px 3px #020503 !important;
+  accent-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) input::placeholder {
+  color: #267d39;
+}
+
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) button:focus-visible,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) input:focus-visible,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) a:focus-visible {
+  outline-color: #39ff14;
+}
+
+/* Primary = solid electric neon green button with deep black label */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .primary,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .next-month,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .dock-turn-btn,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .resume-button {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 4px 4px #0f4f1c !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .primary:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .next-month:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .dock-turn-btn:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .resume-button:hover:not(:disabled) {
+  background: #6bff52 !important;
+  color: #020603 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .primary *,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .next-month *,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .dock-turn-btn *,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .resume-button * {
+  color: #030804 !important;
+}
+
+/* Secondary / Icon / Language buttons */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .secondary,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .icon-button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .lang-switch,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .lang-switch button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .text-button {
+  background: #0c1b11 !important;
+  color: #54ff42 !important;
+  border-color: #28c93a !important;
+  box-shadow: 3px 3px #000000 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch span,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch b {
+  color: #2ca644 !important;
+  background: transparent !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch .active,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch [aria-current='true'],
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch strong,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .language-switch button.active {
+  color: #39ff14 !important;
+  text-decoration-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .brand > svg {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 3px 3px #0f4f1c !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .text-button {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: #208c34 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .secondary:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .icon-button:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .text-button:hover:not(:disabled) {
+  background: #14301d !important;
+  border-color: #39ff14 !important;
+  color: #7dff69 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .live-dot {
+  background: #39ff14 !important;
+  box-shadow: 0 0 6px #39ff14;
+}
+
+/* ── Title Screen ── */
+:root:has(.start-screen[data-origin='hacker']) .brand,
+:root:has(.start-screen[data-origin='hacker']) .brand b,
+:root:has(.start-screen[data-origin='hacker']) .hero-copy h1 {
+  color: #39ff14 !important;
+  text-shadow: 0 0 10px rgba(57, 255, 20, 0.22) !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .brand b small,
+:root:has(.start-screen[data-origin='hacker']) .brand > span,
+:root:has(.start-screen[data-origin='hacker']) .hero-sub,
+:root:has(.start-screen[data-origin='hacker']) footer {
+  color: #3ec958 !important;
+  text-shadow: none !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .hero-copy h1 span {
+  color: #030804 !important;
+  background: #39ff14 !important;
+  padding: 0 8px;
+  text-shadow: none !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .eyebrow {
+  background: #08140b !important;
+  color: #54ff42 !important;
+  border-color: #24a836 !important;
+  box-shadow: 2px 2px #000 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .pace-btn {
+  background: #08130b !important;
+  color: #4ef043 !important;
+  border-color: #1f8a32 !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .pace-btn small {
+  color: #35b54e !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .pace-btn.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 4px 4px #0f4f1c !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .pace-btn.active b,
+:root:has(.start-screen[data-origin='hacker']) .pace-btn.active small {
+  color: #030804 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .hero-art-v3,
+:root:has(.start-screen[data-origin='hacker']) .start-art,
+:root:has(.start-screen[data-origin='hacker']) .setup-panel-v3,
+:root:has(.start-screen[data-origin='hacker']) .local-records,
+:root:has(.start-screen[data-origin='hacker']) .local-records article,
+:root:has(.start-screen[data-origin='hacker']) .challenge-banner {
+  background: #07100a !important;
+  color: #54ff42 !important;
+  border-color: #2ee63d !important;
+  box-shadow: 5px 5px #000 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .art-label,
+:root:has(.start-screen[data-origin='hacker']) .art-bottom,
+:root:has(.start-screen[data-origin='hacker']) .seat-number {
+  color: #54ff42 !important;
+  border-color: #1c6b2d !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .seat-badge,
+:root:has(.start-screen[data-origin='hacker']) .calendar-badge,
+:root:has(.start-screen[data-origin='hacker']) .challenge-pill {
+  background: #0d2113 !important;
+  color: #39ff14 !important;
+  border-color: #2ee63d !important;
+  box-shadow: 2px 2px #000 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .customization-heading p,
+:root:has(.start-screen[data-origin='hacker']) .local-records small,
+:root:has(.start-screen[data-origin='hacker']) .challenge-banner small {
+  color: #3ec958 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .local-records strong {
+  color: #39ff14 !important;
+}
+
+/* ── Origin Switcher in Hacker Neon Green Mode ── */
+:root:has(.start-screen[data-origin='hacker']) .origin-counter-pill,
+:root:has(.start-screen[data-origin='hacker']) .origin-nav-btn,
+:root:has(.start-screen[data-origin='hacker']) .origin-step-btn {
+  background: #0b190f !important;
+  color: #4ef043 !important;
+  border-color: #239e38 !important;
+  box-shadow: 2px 2px #000 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .origin-nav-btn:hover {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .origin-step-btn.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  outline-color: #39ff14 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .origin-step-btn.active * {
+  color: #030804 !important;
+}
+:root:has(.start-screen[data-origin='hacker']) .origin-stage-card,
+.origin-stage-card.origin-hacker {
+  background: #07100a !important;
+  color: #54ff42 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 5px 5px #000 !important;
+}
+.origin-stage-card.origin-hacker .osc-hero {
+  background: #030804 !important;
+  color: #39ff14 !important;
+  border-bottom-color: #39ff14 !important;
+}
+.origin-stage-card.origin-hacker .osc-icon-box,
+.origin-stage-card.origin-hacker .osc-index-tag,
+.origin-stage-card.origin-hacker .osc-dark-badge {
+  background: #0c1f12 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 2px 2px #000 !important;
+}
+.origin-stage-card.origin-hacker .origin-stars,
+.origin-stage-card.origin-hacker .origin-difficulty-label,
+.origin-stage-card.origin-hacker .origin-star-icons {
+  color: #39ff14 !important;
+}
+.origin-stage-card.origin-hacker .osc-hero blockquote {
+  color: #5eff5c !important;
+  border-top-color: rgba(57, 255, 20, 0.35) !important;
+}
+.origin-stage-card.origin-hacker .osc-overview-grid {
+  background: #050d08 !important;
+  border-bottom-color: #1e7a31 !important;
+}
+.origin-stage-card.origin-hacker .osc-stats-box {
+  background: #0a180f !important;
+  border-color: #24a836 !important;
+  color: #54ff42 !important;
+}
+.origin-stage-card.origin-hacker .osc-sect-pill {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+.origin-stage-card.origin-hacker .attribute-blocks i {
+  border-color: #28bd3f !important;
+  background: #0b1c10 !important;
+}
+.origin-stage-card.origin-hacker .attribute-blocks .filled {
+  background: #39ff14 !important;
+}
+.origin-stage-card.origin-hacker .origin-rules b {
+  color: #39ff14 !important;
+}
+.origin-stage-card.origin-hacker .origin-rules p,
+.origin-stage-card.origin-hacker .osc-box-head small,
+.origin-stage-card.origin-hacker .osc-attr-val {
+  color: #42cc5d !important;
+}
+.origin-stage-card.origin-hacker .origin-bottom {
+  border-top-color: #1e7a31 !important;
+  color: #54ff42 !important;
+}
+
+/* ── In-Game Header, HUD, Nav & Bottom Dock ── */
+:root:has(.game-shell[data-origin='hacker']) .game-header,
+:root:has(.game-shell[data-origin='hacker']) .mobile-hud-strip,
+:root:has(.game-shell[data-origin='hacker']) .mobile-bottom-dock,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-bar,
+:root:has(.game-shell[data-origin='hacker']) .resource-bar {
+  background: #040906 !important;
+  color: #54ff42 !important;
+  border-color: #2ee63d !important;
+  box-shadow: none !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .mobile-date-pill,
+:root:has(.game-shell[data-origin='hacker']) .seed-label,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill,
+:root:has(.game-shell[data-origin='hacker']) .resource,
+:root:has(.game-shell[data-origin='hacker']) .campaign-date b {
+  background: #0a170e !important;
+  color: #54ff42 !important;
+  border-color: #24a836 !important;
+  box-shadow: 2px 2px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .campaign-date time {
+  background: #39ff14 !important;
+  color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .hud-pill small,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill > span,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill svg,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill .hud-label,
+:root:has(.game-shell[data-origin='hacker']) .resource small,
+:root:has(.game-shell[data-origin='hacker']) .company-label small,
+:root:has(.game-shell[data-origin='hacker']) .mobile-date-pill span {
+  color: #42d45d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .hud-pill strong,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill b,
+:root:has(.game-shell[data-origin='hacker']) .stage-quick-stats span b,
+:root:has(.game-shell[data-origin='hacker']) .stage-quick-stats b {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .hud-pill .hud-delta.neg,
+:root:has(.game-shell[data-origin='hacker']) .hud-pill em {
+  color: #ff6b81 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .game-header .brand,
+:root:has(.game-shell[data-origin='hacker']) .game-header .brand b,
+:root:has(.game-shell[data-origin='hacker']) .mobile-turn-bar,
+:root:has(.game-shell[data-origin='hacker']) .mobile-turn-bar span,
+:root:has(.game-shell[data-origin='hacker']) .dock-ap-count {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .mobile-turn-bar,
+:root:has(.game-shell[data-origin='hacker']) .dock-action-row,
+:root:has(.game-shell[data-origin='hacker']) .mobile-dock-top,
+:root:has(.game-shell[data-origin='hacker']) .office-stage-wrap {
+  background: #040a06 !important;
+  color: #54ff42 !important;
+  border-color: #1e7a31 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn em,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn .nav-badge,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn span.badge {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .hud-pill.danger,
+:root:has(.game-shell[data-origin='hacker']) .resource.danger {
+  border-color: #ff5c77 !important;
+  background: #22090f !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .hud-popover {
+  background: #0a180f !important;
+  color: #54ff42 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 4px 4px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .month-heading .eyebrow,
+:root:has(.game-shell[data-origin='hacker']) .month-heading > div > p,
+:root:has(.game-shell[data-origin='hacker']) .month-controls small,
+:root:has(.game-shell[data-origin='hacker']) .section-intro p,
+:root:has(.game-shell[data-origin='hacker']) .section-kicker {
+  color: #42d45d !important;
+  background: transparent !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .month-heading h1,
+:root:has(.game-shell[data-origin='hacker']) .month-heading h1 span {
+  color: #39ff14 !important;
+  text-shadow: 0 0 8px rgba(57, 255, 20, 0.2) !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .month-heading h1 .month-total {
+  color: #2da648 !important;
+  text-shadow: none !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .ap-token.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .ap-token:not(.active) {
+  background: #0a170e !important;
+  color: #1f6b2e !important;
+  border-color: #1d5c2a !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .resource > div,
+:root:has(.game-shell[data-origin='hacker']) .resource > div span,
+:root:has(.game-shell[data-origin='hacker']) .resource > div svg {
+  color: #4ef043 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .resource strong {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .resource.danger strong,
+:root:has(.game-shell[data-origin='hacker']) .resource.danger > div span {
+  color: #ff7b8f !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tabs [role='tab'],
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'],
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'],
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn,
+:root:has(.game-shell[data-origin='hacker']) .dock-tab-btn,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-bar button {
+  background: #0a170e !important;
+  color: #4ef043 !important;
+  border-color: #218f35 !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'] span,
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'] span {
+  background: #122b1a !important;
+  color: #39ff14 !important;
+  border-color: #24a836 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tabs [role='tab'][aria-selected='true'],
+:root:has(.game-shell[data-origin='hacker']) .tabs [role='tab'][data-active],
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][aria-selected='true'],
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][data-active],
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'][aria-selected='true'],
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'][data-active],
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn.active,
+:root:has(.game-shell[data-origin='hacker']) .dock-tab-btn.active,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-bar button.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 3px 3px #0f4f1c !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][aria-selected='true'] *,
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][data-active] *,
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'][aria-selected='true'] *,
+:root:has(.game-shell[data-origin='hacker']) .desktop-tabs [role='tab'][data-active] *,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-btn.active *,
+:root:has(.game-shell[data-origin='hacker']) .dock-tab-btn.active *,
+:root:has(.game-shell[data-origin='hacker']) .mobile-nav-bar button.active * {
+  color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][aria-selected='true'] span,
+:root:has(.game-shell[data-origin='hacker']) .main-tabs [role='tab'][data-active] span {
+  background: #030804 !important;
+  color: #39ff14 !important;
+}
+
+/* ── Main Dashboard Cards & Panels ── */
+:root:has(.game-shell[data-origin='hacker']) :is(
+  .panel,
+  .origin-panel,
+  .action-panel,
+  .office-card,
+  .live-stage-card,
+  .project-card,
+  .project-panel,
+  .current-project,
+  .rd-card,
+  .research-card,
+  .research-panel,
+  .mission-card,
+  .news-panel,
+  .news-feed,
+  .board-panel,
+  .rival-panel,
+  .rival-card,
+  .agi-panel,
+  .agi-card,
+  .agi-race-strip,
+  .market-panel,
+  .market-total,
+  .action-card,
+  .action-button,
+  .intel-card,
+  .segment-card,
+  .report-card,
+  .report-row,
+  .archive-card,
+  .kpi,
+  .choice,
+  .focus-choices label,
+  .sect-card-box,
+  .score-victory-box,
+  .recommend-banner,
+  .event-banner,
+  .pending-event-banner,
+  .quick-card,
+  .stat-chip,
+  .meter-box,
+  .model-card,
+  .sidebar-card,
+  .hq-card,
+  .card,
+  .benchmark-card,
+  .finances-card,
+  .ledger-card,
+  .empty-state,
+  .timeline-card
+) {
+  background: #07100a !important;
+  color: #54ff42 !important;
+  border-color: #25b838 !important;
+  box-shadow: 4px 4px #000000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) :is(
+  .origin-panel .section-title,
+  .panel-head,
+  .panel-heading,
+  .section-title,
+  .intel-header,
+  .intel-card-head,
+  .mission-header,
+  .project-card > header,
+  .research-panel > header,
+  .research-panel .section-title
+) {
+  background: #030804 !important;
+  color: #39ff14 !important;
+  border-color: #2ee63d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .office-stage-meta {
+  background: #07100a !important;
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .office-stage-meta h3 {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .office-stage-meta p {
+  color: #42d45d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .research-body,
+:root:has(.game-shell[data-origin='hacker']) .research-body p,
+:root:has(.game-shell[data-origin='hacker']) .research-body span,
+:root:has(.game-shell[data-origin='hacker']) .training-meta,
+:root:has(.game-shell[data-origin='hacker']) .training-meta span {
+  background: transparent !important;
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .research-body h2,
+:root:has(.game-shell[data-origin='hacker']) .progress-label b {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .research-empty {
+  background: #040a06 !important;
+  border-color: #1e7a31 !important;
+  color: #42d45d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .research-footer {
+  background: #050c07 !important;
+  color: #54ff42 !important;
+  border-top-color: #1f7a30 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .research-footer small {
+  color: #3ec958 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .eval-grid > div {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-feed {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-feed article {
+  border-color: #1a5c28 !important;
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-feed article p {
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-feed .news-month {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-generation,
+:root:has(.game-shell[data-origin='hacker']) .intel-chips span,
+:root:has(.game-shell[data-origin='hacker']) .rival-origin-tag {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #25b838 !important;
+  box-shadow: none !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-chips span.chip-danger {
+  background: #2b0d14 !important;
+  color: #ff8a9c !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-chips span.chip-ally {
+  background: #0d2e17 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-quirk {
+  background: #0a180f !important;
+  color: #54ff42 !important;
+  border-color: #25b838 !important;
+  box-shadow: none !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-quirk strong,
+:root:has(.game-shell[data-origin='hacker']) .intel-personality {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-quirk p,
+:root:has(.game-shell[data-origin='hacker']) .diplomacy-head > span:first-child {
+  color: #46d960 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .intel-body > p,
+:root:has(.game-shell[data-origin='hacker']) .intel-tech-peek {
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .stealable-tag {
+  color: #fde047 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) :is(
+  .stage-env-tag,
+  .stage-quick-stats span,
+  .charter-mini-btn,
+  .talent-summary-strip span,
+  .talent-perks-bar,
+  .talent-perks-bar span,
+  .tech-stats-strip span,
+  .tree-stat-pill,
+  .tech-zoom-bar button,
+  .intel-count,
+  .intel-active,
+  .intel-latest,
+  .intel-ideo-badge,
+  .rival-tag,
+  .rival-pill
+) {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #229936 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .charter-mini-btn:hover {
+  background: #39ff14 !important;
+  color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-group-label {
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card:disabled {
+  background: #08120b !important;
+  border-color: #174d22 !important;
+  opacity: 0.56 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card b,
+:root:has(.game-shell[data-origin='hacker']) .action-card strong {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card small,
+:root:has(.game-shell[data-origin='hacker']) .action-card span {
+  color: #42cf5c !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card.rec-tip {
+  border-color: #39ff14 !important;
+  box-shadow: 0 0 0 1px #39ff14, 4px 4px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card.rec-urgent {
+  border-color: #ff4d6d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card .action-rec-badge {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .action-card.rec-urgent .action-rec-badge {
+  background: #ff4d6d !important;
+  color: #0b0204 !important;
+  border-color: #ff4d6d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .origin-skill,
+:root:has(.game-shell[data-origin='hacker']) .da-panel,
+:root:has(.game-shell[data-origin='hacker']) .da-target-btn,
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #28c93a !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn small,
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn b,
+:root:has(.game-shell[data-origin='hacker']) .da-target-btn small {
+  color: inherit !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .da-target-btn.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .da-target-btn.protected {
+  background: #07120a !important;
+  color: #48b35e !important;
+  border-color: #21662f !important;
+  border-style: dashed !important;
+  opacity: 0.85 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn.diplo-hack {
+  background: #0d2b14 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn:disabled {
+  background: #07120a !important;
+  color: #45a858 !important;
+  border-color: #1f5c2b !important;
+  opacity: 0.78 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .origin-skill:hover:not(:disabled),
+:root:has(.game-shell[data-origin='hacker']) .action-card:hover:not(:disabled),
+:root:has(.game-shell[data-origin='hacker']) .action-button:hover:not(:disabled),
+:root:has(.game-shell[data-origin='hacker']) .diplo-btn:hover:not(:disabled),
+:root:has(.game-shell[data-origin='hacker']) .da-target-btn:hover:not(:disabled):not(.active) {
+  background: #14361e !important;
+  border-color: #39ff14 !important;
+  color: #7eff6b !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .origin-skill .skill-reason,
+:root:has(.game-shell[data-origin='hacker']) .da-warn {
+  color: #ff6b81 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .origin-achievement,
+:root:has(.game-shell[data-origin='hacker']) .sect-code-pill,
+:root:has(.game-shell[data-origin='hacker']) .agi-odds-pill {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .origin-panel details,
+:root:has(.game-shell[data-origin='hacker']) .news-item,
+:root:has(.game-shell[data-origin='hacker']) .sv-row,
+:root:has(.game-shell[data-origin='hacker']) .ledger-table th,
+:root:has(.game-shell[data-origin='hacker']) .ledger-table td {
+  border-color: #1a5c28 !important;
+  background-color: #09150d;
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .sv-row.champion {
+  background: #1a210c !important;
+  border-color: #fde047 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .choice.selected,
+:root:has(.game-shell[data-origin='hacker']) .focus-choices label.selected {
+  background: #112b19 !important;
+  border-color: #39ff14 !important;
+  outline: 2px solid #39ff14;
+}
+:root:has(.game-shell[data-origin='hacker']) :is(.muted, .quiet, small, .news-date, .origin-status > span, .sv-rank, .sv-row small) {
+  color: #3ec958;
+}
+:root:has(.game-shell[data-origin='hacker']) .progress-track,
+:root:has(.game-shell[data-origin='hacker']) .bar-track,
+:root:has(.game-shell[data-origin='hacker']) .meter-track,
+:root:has(.game-shell[data-origin='hacker']) .race-track,
+:root:has(.game-shell[data-origin='hacker']) .bar {
+  background: #050c07 !important;
+  border-color: #218c34 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-item.good {
+  border-left: 4px solid #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-item.warning {
+  border-left: 4px solid #ff5c77 !important;
+  background: #200a0f !important;
+  color: #ffb3c0 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .news-item.rival {
+  border-left: 4px solid #28c93a !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .game-footer,
+:root:has(.game-shell[data-origin='hacker']) .game-shell footer {
+  border-color: #1c6b2d !important;
+  color: #38c454 !important;
+}
+
+/* ── Discrete 5-Step Ideology Spectrum ── */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-deadzone-note {
+  background: #0a180f !important;
+  border-color: #24a836 !important;
+  color: #54ff42 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-axis-row {
+  background: #0a170e !important;
+  border-color: #229c35 !important;
+  box-shadow: 2px 2px #000 !important;
+  color: #54ff42 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-pole {
+  color: #4ef043 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-pole b {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-axis-title {
+  color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-axis-title em {
+  background: #102617 !important;
+  border-color: #28c93a !important;
+  color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-slots {
+  border-color: #25b838 !important;
+  background: #040a06 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-slot {
+  background: #07120a !important;
+  border-color: #185724 !important;
+  color: #297a3a !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-slot.center-slot {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(57, 255, 20, 0.12),
+    rgba(57, 255, 20, 0.12) 3px,
+    rgba(0, 0, 0, 0.2) 3px,
+    rgba(0, 0, 0, 0.2) 6px
+  ) !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-slot.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+  box-shadow: inset 0 0 0 1px #030804 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-slot.active.center-slot {
+  background: #23993a !important;
+  color: #030804 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-strength-tag {
+  background: #0d2113 !important;
+  color: #42d45d !important;
+  border-color: #218a34 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-strength-tag.pole-neg {
+  background: #0d2e17 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-strength-tag.pole-pos {
+  background: #291d08 !important;
+  color: #fde047 !important;
+  border-color: #eab308 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-chip.pro {
+  background: #0a2914 !important;
+  color: #63ff54 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-chip.con {
+  background: #2b0d14 !important;
+  color: #ff8a9c !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-chip.neutral {
+  background: #0c1d11 !important;
+  color: #3dc758 !important;
+  border-color: #1f7a30 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-axis-hints {
+  border-top-color: #1a5c28 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-hint-col .hint-pro {
+  color: #5eff52 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ideo-hint-col .hint-con {
+  color: #ff8a9c !important;
+}
+
+/* ── TalentHub & Offer Drawer ── */
+:root:has(.game-shell[data-origin='hacker']) :is(
+  .talent-hub,
+  .tal-summary-bar,
+  .talent-card,
+  .tal-editor,
+  .tal-offer-drawer,
+  .tal-filter-bar
+) {
+  background: #07100a !important;
+  color: #54ff42 !important;
+  border-color: #25b838 !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-offer-drawer label,
+:root:has(.game-shell[data-origin='hacker']) .tal-offer-drawer span,
+:root:has(.game-shell[data-origin='hacker']) .tal-offer-drawer small,
+:root:has(.game-shell[data-origin='hacker']) .tal-offer-drawer strong {
+  color: #54ff42 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-offer-drawer button:not(.primary) {
+  background: #0d2113 !important;
+  color: #54ff42 !important;
+  border-color: #26b83a !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-subtab {
+  background: #0b1a10 !important;
+  color: #4ef043 !important;
+  border-color: #218c34 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-subtab.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-subtab.active * {
+  color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) :is(
+  .tal-badge,
+  .tal-trait-pill,
+  .tal-ideal-pill,
+  .tal-role-pill,
+  .tal-stat-pill,
+  .tal-lv-badge
+) {
+  background: #0d2113 !important;
+  color: #54ff42 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-ideal-pill.match {
+  background: #0b2e16 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-ideal-pill.conflict {
+  background: #2b0d14 !important;
+  color: #ff8a9c !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-meter-track {
+  background: #030804 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-lv {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-trait-desc,
+:root:has(.game-shell[data-origin='hacker']) .talent-perks-bar b,
+:root:has(.game-shell[data-origin='hacker']) .tech-inspector p,
+:root:has(.game-shell[data-origin='hacker']) .ti-desc {
+  color: #46d960 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .talent-summary-strip b,
+:root:has(.game-shell[data-origin='hacker']) .market-total strong,
+:root:has(.game-shell[data-origin='hacker']) .market-total b,
+:root:has(.game-shell[data-origin='hacker']) .segment-card strong,
+:root:has(.game-shell[data-origin='hacker']) .segment-share {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #28c93a !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn small,
+:root:has(.game-shell[data-origin='hacker']) .tal-btn span {
+  color: inherit !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.train {
+  background: #0b2b15 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.train:hover:not(:disabled) {
+  background: #134222 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.comp {
+  background: #241f08 !important;
+  color: #fde047 !important;
+  border-color: #eab308 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.comp:hover:not(:disabled) {
+  background: #362e0c !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.fire {
+  background: #2b0d14 !important;
+  color: #ff8a9c !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tal-btn.fire:hover:not(:disabled) {
+  background: #42141f !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .poach-employer-bar {
+  background: #0d2113 !important;
+  color: #39ff14 !important;
+  border-color: #25b838 !important;
+}
+
+/* ── TechTree ── */
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-toolbar,
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-head,
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-header,
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-shell,
+:root:has(.game-shell[data-origin='hacker']) .tech-legend,
+:root:has(.game-shell[data-origin='hacker']) .tech-inspector {
+  background: #07100a !important;
+  color: #54ff42 !important;
+  border-color: #2ee63d !important;
+  box-shadow: 4px 4px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-shell h2,
+:root:has(.game-shell[data-origin='hacker']) .talent-hub h2,
+:root:has(.game-shell[data-origin='hacker']) .section-intro h2 {
+  color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-meta span,
+:root:has(.game-shell[data-origin='hacker']) .tech-summary span,
+:root:has(.game-shell[data-origin='hacker']) .tech-summary-strip span {
+  background: #0b1c10 !important;
+  color: #54ff42 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-viewport {
+  background: #030704 !important;
+  border-color: #2ee63d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-lane-band {
+  background: rgba(57, 255, 20, 0.03) !important;
+  border-color: rgba(57, 255, 20, 0.18) !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-flow-caption {
+  color: #32ab49 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tier-jump-btn {
+  background: #0b1a10 !important;
+  color: #54ff42 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tier-jump-btn.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tier-jump-btn.agi-jump-btn {
+  background: #2b2209 !important;
+  color: #fde047 !important;
+  border-color: #eab308 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node {
+  background: #0b190f !important;
+  color: #54ff42 !important;
+  border-color: #24a836 !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.owned {
+  background: #0f381b !important;
+  color: #7eff6b !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.ready {
+  background: #102b18 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.locked {
+  background: #060d08 !important;
+  color: #267035 !important;
+  border-color: #164720 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.agi-key {
+  border-color: #fde047 !important;
+  box-shadow: 3px 3px #713f12 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.danger-node {
+  background: #280a10 !important;
+  color: #ff99aa !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node .tn-tier-code,
+:root:has(.game-shell[data-origin='hacker']) .tech-node .tn-cost {
+  color: #42d45d !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tn-xpill,
+:root:has(.game-shell[data-origin='hacker']) .ti-pill,
+:root:has(.game-shell[data-origin='hacker']) .ti-link-chip {
+  background: #0d2113 !important;
+  color: #54ff42 !important;
+  border-color: #229c35 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tn-xpill.ok {
+  background: #0d3619 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-agi-zone {
+  background: rgba(250, 204, 21, 0.08) !important;
+  border-color: #eab308 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .synth-odds-box {
+  background: #180a0f !important;
+  color: #ffb3c0 !important;
+  border-color: #ff5c77 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .synth-odds-box strong,
+:root:has(.game-shell[data-origin='hacker']) .synth-odds-labels b {
+  color: #ff8a9c !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .synth-teaser-banner {
+  background: #241d08 !important;
+  color: #fde68a !important;
+  border-color: #eab308 !important;
+}
+
+/* ── Dialog Modals, CEO 的抽屉, Help, Release, AGI & StoryEventModal ── */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal {
+  background: #060f09 !important;
+  color: #54ff42 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 0 0 24px rgba(57, 255, 20, 0.16), 6px 6px #000 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal :is(h1, h2, h3, h4, strong, b) {
+  color: #39ff14;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal :is(p, li, label, span, [data-slot='dialog-description']) {
+  color: #54ff42;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal [data-slot='dialog-description'] {
+  color: #3ec958 !important;
+}
+
+/* CEO 的抽屉 (.menu-buttons, .cosmetics) — previously light lilac #f2e8ff! */
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .menu-buttons > button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .agi-options > button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .cosmetics button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .release-presets button,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .preset-btn {
+  background: #0c1d11 !important;
+  color: #54ff42 !important;
+  border-color: #2ee63d !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .menu-buttons > button svg,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .menu-buttons > button *,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .agi-options > button *,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .cosmetics button * {
+  color: inherit !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .menu-buttons > button:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .agi-options > button:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .cosmetics button:hover:not(:disabled),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .preset-btn:hover:not(:disabled) {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .agi-options > button:first-child {
+  background: #14361e !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .cosmetics {
+  border-top-color: #1f7a30 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .cosmetics button.active,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .preset-btn.active {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  outline-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .help-notes,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .ending-stats,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .release-summary,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .policy-box,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .export-preview-box {
+  background: #0a180f !important;
+  color: #54ff42 !important;
+  border-color: #25b838 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .help-steps > li > span {
+  color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-ribbon {
+  background: #020503 !important;
+  color: #39ff14 !important;
+  border-bottom-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-stamp {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-stamp * {
+  color: #030804 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-close {
+  background: #0d2113 !important;
+  color: #39ff14 !important;
+  border-color: #2ee63d !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-header,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-plate,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-body {
+  background: #08130b !important;
+  color: #5eff56 !important;
+  border-color: #1e7a31 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-sub,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-emblem-bar small,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-speaker-info small {
+  color: #3ec958 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-quote {
+  background: #0c1f12 !important;
+  color: #39ff14 !important;
+  border-left-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-btn {
+  background: #0c1d11 !important;
+  color: #54ff42 !important;
+  border-color: #2ee63d !important;
+  box-shadow: 3px 3px #000 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-btn:hover:not(:disabled) {
+  background: #14361e !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-label b {
+  color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-detail {
+  color: #3ec958 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-btn.tone-safe {
+  background: #0b2615 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-btn.tone-danger {
+  background: #5c101b !important;
+  border-color: #ff5c77 !important;
+  color: #ffe4e8 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-btn.tone-danger * {
+  color: #ffe4e8 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-ideo-pills span {
+  background: #102b18 !important;
+  color: #39ff14 !important;
+  border-color: #28c93a !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .pdx-choice-reason {
+  color: #ff7b8f !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .toast {
+  background: #39ff14 !important;
+  color: #030804 !important;
+  border-color: #030804 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal [data-slot='dialog-close'],
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .modal-close {
+  background: #0d2113 !important;
+  color: #39ff14 !important;
+  border-color: #2ee63d !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .game-modal [data-slot='dialog-close']:hover,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .modal-close:hover {
+  background: #39ff14 !important;
+  color: #030804 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']),
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) * {
+  scrollbar-color: #28c93a #030604;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) ::-webkit-scrollbar-track {
+  background: #030604 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) ::-webkit-scrollbar-thumb {
+  background: #24a836 !important;
+  border: 2px solid #030604 !important;
+}
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .report-yield-box,
+:root:has(:is(.game-shell, .start-screen)[data-origin='hacker']) .nuclear-score {
+  background: #0c1f12 !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+
+/* v10: Hacker Origin switcher CEO avatar, office preview & security tech badges */
+.origin-stage-card.origin-hacker .osc-ceo-avatar,
+:root:has(.start-screen[data-origin='hacker']) .osc-ceo-avatar {
+  background: #040b06 !important;
+  border-color: #39ff14 !important;
+  box-shadow: 3px 3px #000 !important;
+}
+.origin-stage-card.origin-hacker .osc-office-preview,
+:root:has(.start-screen[data-origin='hacker']) .osc-office-preview {
+  border-color: #39ff14 !important;
+  background: #030704 !important;
+  box-shadow: 4px 4px #000 !important;
+}
+.origin-stage-card.origin-hacker .osc-preview-tag,
+:root:has(.start-screen[data-origin='hacker']) .osc-preview-tag {
+  background: rgba(3, 8, 4, 0.92) !important;
+  color: #39ff14 !important;
+  border-color: #39ff14 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tn-sec-pill,
+:root:has(.game-shell[data-origin='hacker']) .ti-pill.sec,
+:root:has(.game-shell[data-origin='hacker']) .tech-tree-kpis .kpi-sec,
+:root:has(.game-shell[data-origin='hacker']) .intel-chips span.chip-sec {
+  background: #072924 !important;
+  color: #5eead4 !important;
+  border-color: #14b8a6 !important;
+}
+:root:has(.game-shell[data-origin='hacker']) .tech-node.security-node {
+  border-color: #2dd4bf !important;
+  box-shadow: 0 0 0 1px #14b8a6, 3px 3px #000 !important;
+}

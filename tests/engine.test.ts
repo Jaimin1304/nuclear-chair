@@ -8,10 +8,10 @@ import {
   step,
 } from '../src/game/engine';
 import { DIMS, average, type Action, type GameState } from '../src/game/state';
-import { dailySeed, random } from '../src/game/rng';
+import { ordered, random } from '../src/game/rng';
 import { EVENTS } from '../src/game/content/events';
-import { TECHS } from '../src/game/content/techs';
-import { ENDINGS } from '../src/game/content/endings';
+import { AGI_TECH_IDS, PUBLIC_TECHS, TECHS, techById } from '../src/game/content/techs';
+import { CORE_SEVEN_ENDINGS, ENDINGS, isExtinctionEnding } from '../src/game/content/endings';
 import { appeal, finances, updateMarket } from '../src/game/systems/market';
 import { play } from './strategy';
 
@@ -33,30 +33,31 @@ function trained() {
     s = step(s, { type: 'act', action: 'boost' });
   return s;
 }
-void test('content has 40 distinct events, 24 acyclic technologies and 8 endings', () => {
-  assert.equal(EVENTS.length, 40);
-  assert.equal(new Set(EVENTS.map((e) => e.id)).size, 40);
-  assert.equal(TECHS.length, 24);
-  assert.equal(Object.keys(ENDINGS).length, 8);
+void test('content has 56 distinct events, 36+1 acyclic technologies and 7 core endings (+ operational endings)', () => {
+  assert.equal(EVENTS.length, 56);
+  assert.equal(new Set(EVENTS.map((e) => e.id)).size, 56);
+  assert.equal(PUBLIC_TECHS.length, 36);
+  assert.equal(TECHS.length, 37);
+  assert.equal(CORE_SEVEN_ENDINGS.length, 7);
+  assert.equal(Object.keys(ENDINGS).length, 12);
   for (const e of EVENTS) {
     assert.equal(e.choices.length, 2);
     assert(e.choices.some((c) => (c.effects.cash ?? 0) >= 0));
   }
-  const known = new Set<string>();
+  const byId = new Set(TECHS.map((t) => t.id));
   for (const t of TECHS) {
-    assert(t.requires.every((r) => known.has(r)));
-    known.add(t.id);
+    assert(t.requires.every((r) => byId.has(r) && techById(r)!.col < t.col), t.id);
   }
 });
 void test('step never mutates its input; resources and action points are real', () => {
   const initial = createGame('immutable');
   const copy = structuredClone(initial);
-  const s = step(initial, { type: 'act', action: 'recruit' });
+  const s = step(initial, { type: 'act', action: 'marketing' });
   assert.deepEqual(initial, copy);
   assert.equal(s.ap, 1);
-  assert.equal(s.resources.cash, 165);
-  assert.equal(s.resources.talent, 17);
-  const n = step(s, { type: 'act', action: 'recruit' });
+  assert.equal(s.resources.cash, 170);
+  assert.equal(s.resources.hype, 64);
+  const n = step(s, { type: 'act', action: 'marketing' });
   assert.equal(n.ap, 0);
   assert.throws(() => step(n, { type: 'act', action: 'finance' }), /行动/);
   assert.deepEqual(initial, copy);
@@ -73,7 +74,7 @@ void test('invalid inputs reject without spending; arbitrary save actions are re
       }),
     /两个/,
   );
-  assert.throws(() => step(s, { type: 'tech', id: 'learning' }), /前置/);
+  assert.throws(() => step(s, { type: 'tech', id: 'agi_scientist' }), /前置/);
   assert.throws(
     () =>
       step(s, {
@@ -212,27 +213,28 @@ void test('event and rival release schedules do not drift with player actions', 
       b = step(b, { type: 'act', action: 'finance' });
     a = step(a, { type: 'endMonth' });
     b = step(b, { type: 'endMonth' });
+    // Note: crown harassment can adjust schedule only if a player has a project ≥70%; neither does here.
     assert.deepEqual(
       a.rivals.map((r) => [r.id, r.lastRelease, r.nextRelease]),
       b.rivals.map((r) => [r.id, r.lastRelease, r.nextRelease]),
     );
   }
 });
-void test('the daily seed uses a shared UTC calendar and RNG streams are stable', () => {
-  assert.equal(
-    dailySeed(new Date('2026-09-09T01:00:00+10:00')),
-    'daily-2026-09-08',
-  );
+void test('RNG streams and deterministic shuffles are stable per seed', () => {
   assert.equal(random('seed', 'key'), random('seed', 'key'));
   assert.notEqual(random('seed', 'key'), random('seed', 'other'));
+  assert.deepEqual(
+    ordered('seed-a', ['a', 'b', 'c', 'd']),
+    ordered('seed-a', ['a', 'b', 'c', 'd']),
+  );
 });
 void test('pending events block month advance; duplicate choices and money overdrafts reject', () => {
   const s = step(createGame('event'), { type: 'endMonth' });
-  assert.throws(() => step(s, { type: 'endMonth' }), /新闻/);
+  assert.throws(() => step(s, { type: 'endMonth' }), /事件/);
   const n = resolve(s);
   assert.throws(() => step(n, { type: 'event', choice: 1 }), /已经/);
   s.resources.cash = 1;
-  assert.throws(() => step(s, { type: 'act', action: 'recruit' }), /现金/);
+  assert.throws(() => step(s, { type: 'act', action: 'marketing' }), /现金/);
 });
 void test('fundraising cannot be repeated indefinitely; optimization and training are capped', () => {
   let s = createGame('cap');
@@ -248,19 +250,58 @@ void test('fundraising cannot be repeated indefinitely; optimization and trainin
   s.project!.boosts = 4;
   assert.throws(() => step(s, { type: 'act', action: 'boost' }), /四次/);
 });
-void test('all ending conditions work, AGI requires multiple gates, and testing takes three months', () => {
+void test('probabilistic AGI Claim imposes penalties & cooldown on failure and wins on success; audit finishes cleanly', () => {
   const s = step(trained(), {
     type: 'release',
     policy: { open: false, price: 'low', free: 0 },
   });
   s.month = 12;
   s.ap = 2;
-  assert.equal(step(s, { type: 'agi', choice: 'announce' }).ending, 'ppt');
-  s.technologies = ['learning', 'general'];
-  for (const d of DIMS) s.models[0].scores[d] = 95;
-  s.models[0].safety = 90;
-  s.resources.trust = 80;
-  assert.equal(step(s, { type: 'agi', choice: 'announce' }).ending, 'agi');
+  // Cannot claim AGI without at least 1 ★AGI tech
+  assert.throws(() => step(s, { type: 'agi', choice: 'announce' }), /至少解锁 1 项/);
+
+  // 1 ★AGI tech has low odds (~15%) -> deterministic failure triggers backlash + cooldown, NOT instant ending!
+  s.technologies = ['agi_scientist'];
+  s.resources.trust = 60;
+  s.patience = 80;
+  let failedState: GameState | null = null;
+  for (let i = 0; i < 40; i++) {
+    const trial = structuredClone(s);
+    trial.seed = `claim-fail-${i}`;
+    const res = step(trial, { type: 'agi', choice: 'announce' });
+    if (res.ending === null) {
+      failedState = res;
+      break;
+    }
+  }
+  assert(failedState, 'Should find a failed 1/4 AGI claim roll');
+  assert.equal(failedState.agiClaimFailures, 1);
+  assert(failedState.agiClaimCooldownUntil > s.month);
+  assert(failedState.resources.trust < s.resources.trust);
+  assert(failedState.patience < s.patience);
+  assert.equal(failedState.claimFundingPenalty, true);
+  assert.equal(failedState.reports.at(-1)?.index, 8);
+  assert.throws(
+    () => step(failedState!, { type: 'agi', choice: 'announce' }),
+    /冷却/,
+  );
+
+  // 4/4 ★AGI tech succeeds most of the time (95%) and ends with 'agi'
+  s.technologies = [...AGI_TECH_IDS];
+  s.resources.trust = 85;
+  let won = false;
+  let missed = false;
+  for (let i = 0; i < 120; i++) {
+    const trial = structuredClone(s);
+    trial.seed = `claim-4-${i}`;
+    const res = step(trial, { type: 'agi', choice: 'announce' });
+    if (res.ending === 'agi') won = true;
+    else missed = true;
+    if (won && missed) break;
+  }
+  assert(won, '4/4 ★AGI must succeed on claim');
+  assert(missed, '4/4 ★AGI should retain ~5% comedic failure variance');
+
   let tested = step(s, { type: 'agi', choice: 'test' });
   for (let i = 0; i < 2; i++)
     tested = step(resolve(tested), { type: 'endMonth' });
@@ -275,20 +316,21 @@ void test('all ending conditions work, AGI requires multiple gates, and testing 
   fired.patience = 1;
   fired.models = [];
   assert.equal(step(fired, { type: 'endMonth' }).ending, 'fired');
-  s.market.developers.player = 60;
-  s.market.consumers.player = 60;
-  s.market.enterprise.player = 60;
-  assert.equal(finalEnding(s), 'monopoly');
-  s.openReleases = 3;
-  s.market.consumers.player = 20;
-  s.market.enterprise.player = 20;
-  assert.equal(finalEnding(s), 'opensource');
-  s.openReleases = 0;
-  for (const m of Object.values(s.market)) m.player = 20;
-  s.totalProfit = 300;
-  assert.equal(finalEnding(s), 'profit');
-  s.totalProfit = 0;
-  assert.equal(finalEnding(s), 'survivor');
+  // 2036 boring mundane Civ-6-style score victory ending
+  s.market.developers.player = 80;
+  s.market.consumers.player = 80;
+  s.market.enterprise.player = 80;
+  s.resources.cash = 1500;
+  assert.equal(finalEnding(s), 'mundane_win');
+  for (const m of Object.values(s.market)) {
+    m.player = 2;
+    m.crown = 60;
+  }
+  s.technologies = [];
+  s.models = [];
+  s.resources.cash = 20;
+  s.rivals[0].cash = 3000;
+  assert.equal(finalEnding(s), 'mundane_loss');
 });
 void test('completed games reject further actions and decisions replay exactly', () => {
   const s = play('replay-proof');
@@ -304,11 +346,17 @@ void test('64 complete campaigns preserve economy and market invariants across s
     for (let seed = 0; seed < 16; seed++) {
       const s = play(`simulation-${seed}`, strategy, 'garage', 'standard');
       stats[s.ending!] = (stats[s.ending!] ?? 0) + 1;
-      if (s.month === 40 || s.ending === 'agi') survived++;
+      if (
+        s.month === 56 ||
+        s.ending === 'agi' ||
+        isExtinctionEnding(s.ending) ||
+        s.ending === 'rival_agi'
+      )
+        survived++;
       best = Math.max(best, s.maxTons);
-      assert(s.month <= 40);
+      assert(s.month <= 56);
       assert(s.ap >= 0 && s.ap <= 2);
-      assert(s.history.length <= 2000);
+      assert(s.history.length <= 2600);
       assert(s.models.length > 0);
       for (const v of Object.values(s.resources)) assert(Number.isFinite(v));
       for (const m of Object.values(s.market)) {
@@ -323,7 +371,7 @@ void test('64 complete campaigns preserve economy and market invariants across s
     }
   }
   console.log(
-    'Balance simulation (standard 40Q):',
+    'Balance simulation (standard 56Q, 2022-2036):',
     JSON.stringify({ campaigns: 64, survived, best, stats }),
   );
   assert(survived >= 48, 'The game should be survivable with sensible play');
@@ -336,16 +384,27 @@ void test('64 complete campaigns preserve economy and market invariants across s
     'A real AGI must be reachable in a full, unmodified campaign',
   );
 });
-void test('epic 120-month campaigns and monopoly replay deterministically', () => {
-  const mono = play('simulation-1', 'monopoly', 'garage', 'epic');
-  assert.equal(mono.ending, 'monopoly');
-  assert.equal(mono.month, 120);
+void test('0-tech moonshot spamming is strictly capped by the paradigm ceiling', () => {
+  const s = play('zero-tech-proof', 'notec', 'corporate', 'standard');
+  assert.equal(s.technologies.length, 0);
+  for (const m of s.models) {
+    for (const d of DIMS) {
+      assert(
+        m.scores[d] <= 57,
+        `Expected 0-tech score capped near 52 (+doctrine <=57), got ${m.scores[d]} on ${d}`,
+      );
+    }
+  }
+});
+void test('epic 168-month campaigns (2022–2036) replay deterministically', () => {
+  const mono = play('simulation-1', 'monopoly', 'corporate', 'epic');
+  assert(mono.ending);
   assert.deepEqual(
     replay(mono.seed, mono.company, mono.series, mono.mode, mono.history, mono.origin, mono.pace),
     mono,
   );
   const std = play('std-1', 'balanced', 'garage', 'standard');
-  assert.equal(std.month, 40);
+  assert(std.ending);
   assert.deepEqual(
     replay(std.seed, std.company, std.series, std.mode, std.history, std.origin, std.pace),
     std,

@@ -30,7 +30,7 @@ function underway() {
     'resume-progress',
     'Saved Company',
     'MODEL',
-    'daily',
+    'free',
     'corporate',
     'standard',
   );
@@ -40,11 +40,11 @@ function underway() {
     scale: 'small',
     focus: ['reasoning', 'coding'],
   });
-  s = step(s, { type: 'tech', id: 'data' });
+  s = step(s, { type: 'tech', id: 'data_clean' });
   return step(s, { type: 'endMonth' });
 }
 
-void test('reopening automatically restores an unfinished v3 campaign', () => {
+void test('reopening automatically restores an unfinished v10 campaign', () => {
   withStorage((values) => {
     const game = underway();
     saveGame(game);
@@ -94,11 +94,11 @@ void test('short challenge links surface an invite without overwriting local aut
   });
 });
 
-void test('incompatible or corrupt v3 autosaves show warning and leave storage untouched', () => {
+void test('incompatible or corrupt v10 autosaves show warning and leave storage untouched', () => {
   withStorage((values) => {
     for (const raw of [
       '{broken',
-      JSON.stringify({ version: 2 }),
+      JSON.stringify({ version: 9 }),
       JSON.stringify({ ...recording(underway()), actions: [{ type: 'invalid' }] }),
     ]) {
       values.set(SAVE_KEY, raw);

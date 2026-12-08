@@ -32,6 +32,7 @@ import {
   Radio,
   RotateCcw,
   Save,
+  ScrollText,
   Share2,
   ShieldCheck,
   SlidersHorizontal,
@@ -71,6 +72,7 @@ import {
   actionCost,
   createGame,
   disabledReason,
+  fundingAmount,
   step,
 } from '../game/engine';
 import {
@@ -93,11 +95,24 @@ import {
   type Scale,
   type SimpleAction,
 } from '../game/state';
-import { dailySeed } from '../game/rng';
 import { ORIGINS, originById } from '../game/content/origins';
-import { currentEvent, effectiveChoice } from '../game/content/origin-events';
-import { TECHS, TECH_TIERS } from '../game/content/techs';
-import { ENDINGS, endingFor } from '../game/content/endings';
+import { diagnoseSect } from '../game/content/ideology';
+import { resolveStoryEvent } from '../game/content/story-events';
+import {
+  PUBLIC_TECHS,
+  countAgiTechs,
+  countRivalAgiTechs,
+  isSyntheticMindVisible,
+  synthRevealCountdown,
+  tagMetaById,
+} from '../game/content/techs';
+import {
+  ENDINGS,
+  endingFor,
+  isExtinctionEnding,
+  isMundaneEnding,
+  isSecretSynthEnding,
+} from '../game/content/endings';
 import {
   rivalCompanyName,
   rivalDisplayName,
@@ -117,13 +132,19 @@ import {
   yieldParts,
 } from '../game/presentation';
 import {
-  agiReadiness,
+  ERA_META,
+  agiClaimChance,
+  agiMilestoneChecklist,
+  baseTechCeiling,
+  currentEra,
   projectedScores,
+  rankCompanies,
   researchCost,
   researchSpeed,
   SCALES,
 } from '../game/systems/research';
 import { finances } from '../game/systems/market';
+import { playerStaff, teamTraitBonuses } from '../game/systems/talents';
 import {
   loadScores,
   loadUnlocks,
@@ -137,6 +158,7 @@ import {
   copyText,
   downloadBlob,
   endingCardPNG,
+  endingGif,
   isInAppBrowser,
   nativeShareBlob,
   reportGif,
@@ -157,6 +179,12 @@ import { sound, vibrateBlast } from '../services/audio';
 import { registerGameTools } from '../services/webmcp';
 import { OriginPanel, OriginPicker } from './Origins';
 import { RivalIntel } from './RivalIntel';
+import { TechTree } from './TechTree';
+import { TalentHub, type TalentSubTab } from './TalentHub';
+import {
+  IdeologySpectrumPanel,
+  StoryEventModal,
+} from './StoryEventModal';
 import {
   CeoPortrait,
   NuclearChairCanvas,
@@ -168,13 +196,20 @@ type Modal =
   | 'release'
   | 'pivot'
   | 'event'
+  | 'ideology'
   | 'help'
   | 'menu'
   | 'agi'
   | 'ending'
   | null;
 
-type ExportKind = 'gif' | 'sticker' | 'portrait' | 'landscape' | 'ending';
+type ExportKind =
+  | 'gif'
+  | 'sticker'
+  | 'portrait'
+  | 'landscape'
+  | 'ending'
+  | 'ending-gif';
 
 interface ExportPreview {
   kind: ExportKind;
@@ -195,7 +230,6 @@ const actionIcons: Record<SimpleAction, typeof Cpu> = {
   eval: FlaskConical,
   compute: Cpu,
   optimize: Layers,
-  recruit: Users,
   finance: Banknote,
   marketing: Megaphone,
   product: Code,
@@ -249,7 +283,6 @@ function recommendedAction(
   if (s.project && s.project.work < s.project.required && s.project.boosts < 4) {
     return { key: 'boost', urgent: false };
   }
-  if (s.resources.talent < 18) return { key: 'recruit', urgent: false };
   if (s.product < 45 && s.models.length > 0) {
     return { key: 'product', urgent: false };
   }
@@ -383,12 +416,12 @@ function GameView() {
   const [series, setSeries] = useState('CHAIR');
   const [origin, setOrigin] = useState<OriginId>('garage');
   const [pace, setPace] = useState<Pace>('standard');
-  const [mode, setMode] = useState<'daily' | 'free'>('daily');
-  const [seedInput, setSeedInput] = useState('');
   const [showSetup, setShowSetup] = useState(false);
 
   const [modal, setModal] = useState<Modal>(null);
   const [tab, setTab] = useState('overview');
+  const [talentSubTab, setTalentSubTab] = useState<TalentSubTab>('team');
+  const [poachRivalFilter, setPoachRivalFilter] = useState<string>('all');
   const [activeRes, setActiveRes] = useState<Resource | null>(null);
   const [toast, setToast] = useState('');
   const [report, setReport] = useState<Report | null>(null);
@@ -511,7 +544,17 @@ function GameView() {
           if (action.type === 'endMonth') sound.turn();
           else if (action.type === 'tech') sound.success();
           else sound.click();
-          if (next.ending) setModal('ending');
+          if (next.ending) {
+            setModal('ending');
+          } else if (
+            (action.type === 'endMonth' ||
+              (action.type === 'origin' && action.skill === 'directAction')) &&
+            next.eventId &&
+            !next.eventResolved
+          ) {
+            // Paradox-style dispatch popup on new turn events & Direct Action global broadcast!
+            setModal('event');
+          }
         }
         return true;
       } catch (e) {
@@ -558,17 +601,15 @@ function GameView() {
   function launch(invite?: ChallengeInvite) {
     sound.unlock();
     sound.success();
+    const rand = crypto.getRandomValues(new Uint32Array(2));
     const chosenSeed =
       invite?.seed ??
-      (mode === 'daily'
-        ? dailySeed()
-        : seedInput.trim() ||
-          `free-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`);
+      `run-${rand[0].toString(36)}${rand[1].toString(36).slice(0, 4)}`;
     const next = createGame(
       chosenSeed,
       company,
       series,
-      invite ? 'challenge' : mode,
+      invite ? 'challenge' : 'free',
       invite?.origin ?? origin,
       invite?.pace ?? pace,
     );
@@ -600,6 +641,7 @@ function GameView() {
     } else {
       setReport(null);
       if (game?.ending) setModal('ending');
+      else if (game?.eventId && !game.eventResolved) setModal('event');
     }
   }
 
@@ -619,11 +661,11 @@ function GameView() {
 
   async function generateExport(kind: ExportKind) {
     if (!game) return;
-    if (kind !== 'ending' && !report) return;
+    if (kind !== 'ending' && kind !== 'ending-gif' && !report) return;
     sound.unlock();
     sound.click();
     setBusyLabel(
-      kind === 'gif' || kind === 'sticker'
+      kind === 'gif' || kind === 'sticker' || kind === 'ending-gif'
         ? tr('正在渲染动图…')
         : tr('正在生成战报…'),
     );
@@ -633,7 +675,8 @@ function GameView() {
       let blob: Blob;
       let filename: string;
       let title: string;
-      const slug = (report?.name ?? game.company)
+      const isEndExport = kind === 'ending' || kind === 'ending-gif';
+      const slug = (isEndExport ? game.company : (report?.name ?? game.company))
         .toLowerCase()
         .replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, '-')
         .slice(0, 24);
@@ -653,12 +696,16 @@ function GameView() {
         blob = await reportLandscapePNG(game, report!, locale, variant);
         filename = `nuclear-chair-16x9-${slug}.png`;
         title = tr('X 横版 16:9');
+      } else if (kind === 'ending-gif') {
+        blob = await endingGif(game, locale, variant);
+        filename = `nuclear-chair-ending-${slug}.gif`;
+        title = tr('结局动图 GIF');
       } else {
         blob = await endingCardPNG(game, locale, variant);
         filename = `nuclear-chair-ending-${slug}.png`;
         title = tr('生成结局战报卡');
       }
-      const shareText = `${reportText(game, kind === 'ending' ? undefined : report ?? undefined, locale)}\n${shareURL(game, kind === 'ending' ? undefined : report ?? undefined)}`;
+      const shareText = `${reportText(game, isEndExport ? undefined : (report ?? undefined), locale)}\n${shareURL(game, isEndExport ? undefined : (report ?? undefined))}`;
       const url = URL.createObjectURL(blob);
       setExportPreview({ kind, blob, url, filename, title, shareText });
       sound.success();
@@ -851,7 +898,7 @@ function GameView() {
             {locale === 'zh' ? '核椅畏' : 'NUCLEAR CHAIR'}
             <small>{locale === 'zh' ? 'AI大亨模拟器' : 'An AGI Odyssey'}</small>
           </b>
-          <span>2022 → 2032</span>
+          <span>2022 → 2036</span>
           <button
             type="button"
             className="icon-button start-help-btn"
@@ -894,7 +941,7 @@ function GameView() {
           <div className="hero-copy">
             <div className="eyebrow">
               <span className="live-dot" />
-              2022–2032 · {tr('10 年 AI 研发物语')}
+              2022–2036 · {tr('14 年 AI 研发物语')}
             </div>
             <h1>
               {tr('请坐。')}
@@ -1001,7 +1048,9 @@ function GameView() {
             <div className="art-label">
               <span>LIVE · {tr('核椅监测台')}</span>
               <span className="seat-badge">
-                {'★'.repeat(selectedOrigin.difficulty)} {tr(selectedOrigin.name)}
+                {tr('难度:')} {'★'.repeat(selectedOrigin.difficulty)}
+                {'☆'.repeat(5 - selectedOrigin.difficulty)}{' '}
+                {tr(selectedOrigin.name)}
               </span>
             </div>
             <NuclearChairCanvas
@@ -1020,7 +1069,7 @@ function GameView() {
                     : 'Real pixel GIF & meme exports'}
                 </b>
               </span>
-              <span className="seat-number">2022→2032</span>
+              <span className="seat-number">2022→2036</span>
             </div>
           </div>
         </section>
@@ -1067,37 +1116,6 @@ function GameView() {
             </label>
           </div>
           <OriginPicker value={origin} onChange={setOrigin} />
-          <section className="industry-setup" aria-labelledby="industry-title">
-            <h3 id="industry-title">{tr('选择行业线')}</h3>
-            <Choices
-              label={tr('游戏模式')}
-              value={mode}
-              onChange={(v) => setMode(v as 'daily' | 'free')}
-              options={[
-                {
-                  value: 'daily',
-                  name: tr('每日行业线'),
-                  description: `${tr('当天共用一个行业种子')} · ${dailySeed().slice(6)} UTC`,
-                },
-                {
-                  value: 'free',
-                  name: tr('自由创业'),
-                  description: tr('每局随机，也可输入固定种子'),
-                },
-              ]}
-            />
-            {mode === 'free' && (
-              <label>
-                {tr('行业种子（留空随机）')}
-                <input
-                  value={seedInput}
-                  maxLength={100}
-                  onChange={(e) => setSeedInput(e.target.value)}
-                  placeholder={tr('例如：my-first-company')}
-                />
-              </label>
-            )}
-          </section>
           <button type="submit" className="primary">
             {tr('以 {0} 起步', [tr(selectedOrigin.name)])} · {tr(PACES[pace].name)}
             <ArrowRight size={20} />
@@ -1147,18 +1165,7 @@ function GameView() {
   const p = s.project;
   const pPct = p ? Math.floor((p.work / p.required) * 100) : 0;
   const currentModel = s.models.at(-1);
-  const rawEvent = currentEvent(s);
-  const event = localizeContent(
-    rawEvent
-      ? {
-          ...rawEvent,
-          choices: rawEvent.choices.map((_, i) =>
-            effectiveChoice(s, rawEvent, i),
-          ),
-        }
-      : undefined,
-    tr,
-  );
+  const storyEvent = !s.eventResolved ? resolveStoryEvent(s) : null;
   const preview = projectedScores(s);
   const isLocked = !!s.ending;
   const act = (action: Action) => dispatch(action);
@@ -1168,6 +1175,42 @@ function GameView() {
   const playerReports = s.reports.filter((r) => !r.rival);
   const ending = localizeContent(endingFor(s), tr);
   const rec = recommendedAction(s, f);
+  const era = currentEra(s);
+  const eraInfo = ERA_META[era];
+  const ceiling = baseTechCeiling(s);
+  const agiCount = countAgiTechs(s);
+  const claimOdds = agiClaimChance(s);
+  const agiChecklist = agiMilestoneChecklist(s);
+  const synthReady = isSyntheticMindVisible(s);
+  const synthWaitLeft = synthRevealCountdown(s);
+  const publicOwnedCount = PUBLIC_TECHS.filter((t) =>
+    s.technologies.includes(t.id),
+  ).length;
+  const canOpenAgi =
+    s.models.length > 0 && (agiCount >= 1 || s.month >= cfg.agiUnlockTurn);
+  const sect = diagnoseSect(s, locale);
+  const scoreBoard = isMundaneEnding(s.ending) ? rankCompanies(s) : [];
+  const topRivalAgi = [...s.rivals].sort(
+    (a, b) =>
+      countRivalAgiTechs(b.technologies) - countRivalAgiTechs(a.technologies) ||
+      (b.agiProgress ?? 0) - (a.agiProgress ?? 0),
+  )[0];
+  const topRivalAgiCount = topRivalAgi
+    ? countRivalAgiTechs(topRivalAgi.technologies)
+    : 0;
+  const agiWinner = s.agiWinnerId
+    ? s.rivals.find((r) => r.id === s.agiWinnerId)
+    : null;
+  const myStaff = playerStaff(s);
+  const myPerks = teamTraitBonuses(s);
+  const unhappyStaff = myStaff.filter((t) => t.satisfaction < 48).length;
+  const openPoachFor = (rivalId: string) => {
+    sound.unlock();
+    sound.click();
+    setPoachRivalFilter(rivalId);
+    setTalentSubTab('poach');
+    setTab('talent');
+  };
   const unit = turnUnit(s.pace, locale);
   const nextTurnText =
     locale === 'zh'
@@ -1221,8 +1264,9 @@ function GameView() {
       icon: Users,
       hint:
         locale === 'zh'
-          ? `研发推进 ${researchSpeed(s).toFixed(0)} / ${cfg.unitZh}`
-          : `R&D speed ${researchSpeed(s).toFixed(0)} / turn`,
+          ? `在职 ${myStaff.length} 人（均满意 ${myPerks.avgSatisfaction}%）· 研发 ${researchSpeed(s).toFixed(0)} / ${cfg.unitZh}`
+          : `${myStaff.length} staff (${myPerks.avgSatisfaction}% mood) · R&D ${researchSpeed(s).toFixed(0)}/turn`,
+      danger: unhappyStaff > 0,
     },
     {
       id: 'hype',
@@ -1294,7 +1338,7 @@ function GameView() {
                         <Icon size={18} />
                         <span>
                           {key === 'finance'
-                            ? `+${Math.round((55 + s.resources.hype * 0.6) * (s.origin === 'hacker' && !s.originState.formalized ? 0.55 : 1))}M`
+                            ? `+${fundingAmount(s)}M`
                             : `$${actionCost(s, key)}M`}
                         </span>
                       </div>
@@ -1303,38 +1347,44 @@ function GameView() {
                     </button>
                   );
                 })}
+              {grp.id === 'rd' && (
+                <button
+                  type="button"
+                  className={`action-card talent-shortcut-card ${unhappyStaff > 0 ? 'rec-urgent' : myStaff.length < 4 ? 'rec-tip' : ''}`}
+                  onClick={() => {
+                    sound.unlock();
+                    sound.click();
+                    setTalentSubTab(unhappyStaff > 0 ? 'team' : 'pool');
+                    setTab('talent');
+                  }}
+                >
+                  {(unhappyStaff > 0 || myStaff.length < 4) && (
+                    <span className="action-rec-badge">
+                      {unhappyStaff > 0
+                        ? locale === 'zh'
+                          ? `${unhappyStaff}人动摇`
+                          : `${unhappyStaff}!`
+                        : tr('推荐')}
+                    </span>
+                  )}
+                  <div>
+                    <Users size={18} />
+                    <span>{myStaff.length}/12</span>
+                  </div>
+                  <b>{locale === 'zh' ? '人才中心' : 'Talent Hub'}</b>
+                  <small>
+                    {locale === 'zh'
+                      ? '招募 / 培训升级 / 调薪留人 / 精准挖角'
+                      : 'Hire, train, adjust comp & poach rivals'}
+                  </small>
+                </button>
+              )}
             </div>
           </div>
         ))}
       </section>
     );
   };
-
-  const renderEventBody = (closeOnPick = false) =>
-    event && !s.eventResolved ? (
-      <div className="event-choices">
-        {event.choices.map((c, i) => (
-          <button
-            type="button"
-            key={c.text}
-            disabled={
-              isLocked || !!disabledReason(s, { type: 'event', choice: i })
-            }
-            onClick={() => {
-              if (act({ type: 'event', choice: i }) && closeOnPick) {
-                setModal(null);
-              }
-            }}
-          >
-            <span>
-              <b>{String.fromCharCode(65 + i)}.</b> {c.text}
-            </span>
-            <small>{c.detail}</small>
-            <ArrowUpRight size={17} />
-          </button>
-        ))}
-      </div>
-    ) : null;
 
   const activeResObj = activeRes
     ? resourceItems.find((x) => x.id === activeRes)
@@ -1382,8 +1432,7 @@ function GameView() {
         <div className="header-right">
           <LanguageSwitch />
           <span className="seed-label">
-            {s.mode === 'daily' ? tr('每日行业线') : tr('行业线')} /{' '}
-            {s.seed.replace('daily-', '')}
+            {tr('种子')} / {s.seed}
           </span>
           <button
             type="button"
@@ -1473,6 +1522,22 @@ function GameView() {
         </div>
       )}
 
+      {topRivalAgiCount >= 2 && !s.ending && topRivalAgi && (
+        <button
+          type="button"
+          className={`agi-danger-bar ${topRivalAgiCount >= 3 ? 'critical' : ''}`}
+          onClick={() => setTab('market')}
+        >
+          <span>
+            🚨{' '}
+            {locale === 'zh'
+              ? `AGI 竞速警报：${rivalDisplayName(topRivalAgi, locale)} 已掌握 ${topRivalAgiCount}/4 项 ★AGI 科技！点此去「情报」狙击或加速科技树`
+              : `AGI RACE ALERT: ${rivalDisplayName(topRivalAgi, locale)} owns ${topRivalAgiCount}/4 ★AGI techs! Tap to snipe`}
+          </span>
+          <ChevronRight size={15} />
+        </button>
+      )}
+
       <main className="dashboard">
         {/* Desktop Month Heading (hidden on narrow mobile since sticky HUD + dock handle it) */}
         <section className="month-heading desktop-only-heading">
@@ -1494,9 +1559,13 @@ function GameView() {
             </h1>
             <div className="campaign-date">
               <time>{gameDateLabel(s)}</time>
-              <span> → 2032</span>
+              <span> → 2036</span>
               <b>{tr(cfg.name)}</b>
               <b>{tr(originById(s.origin).name)}</b>
+              <b className="era-pill">
+                E{era} · {locale === 'zh' ? eraInfo.name : eraInfo.nameEn} (×
+                {eraInfo.costMult.toFixed(1)})
+              </b>
             </div>
             <p>{s.ending ? ending?.quote : tr(s.environment.label)}</p>
           </div>
@@ -1522,13 +1591,25 @@ function GameView() {
                 {tr('查看最终成绩')}
                 <Trophy size={18} />
               </button>
-            ) : !s.eventResolved ? (
+            ) : storyEvent ? (
               <button
                 type="button"
-                className="primary event-pulse-btn"
+                className={`primary event-pulse-btn ${storyEvent.kind === 'synth' ? 'synth-btn' : ''}`}
                 onClick={() => setModal('event')}
               >
-                {tr('处理本回合事件')}
+                {storyEvent.kind === 'synth'
+                  ? locale === 'zh'
+                    ? '☣️ 裁决绝密提案'
+                    : '☣️ Secret Proposal'
+                  : storyEvent.kind === 'hack'
+                    ? locale === 'zh'
+                      ? '⚡ 查看黑客广播'
+                      : '⚡ Breach Alert'
+                    : storyEvent.kind === 'manifesto'
+                    ? locale === 'zh'
+                      ? '📜 裁决理念宣言'
+                      : '📜 Manifesto Event'
+                    : tr('处理本回合事件')}
                 <ArrowRight size={18} />
               </button>
             ) : (
@@ -1542,8 +1623,8 @@ function GameView() {
               </button>
             )}
             <small>
-              {!s.eventResolved
-                ? tr('先处理本回合新闻事件，再推进时间。')
+              {storyEvent
+                ? tr('先处理本回合剧情事件，再推进时间。')
                 : s.ap > 0
                   ? tr('未使用的行动点不会结转')
                   : tr('研发、收支和对手将在月末结算')}
@@ -1585,11 +1666,20 @@ function GameView() {
               <Layers />
               {tr('经营总览')}
             </TabsTrigger>
+            <TabsTrigger value="talent">
+              <Users />
+              {locale === 'zh' ? '人才中心' : 'Talent'}
+              <span>
+                {myStaff.length}
+                {unhappyStaff > 0 ? '!' : ''}
+              </span>
+            </TabsTrigger>
             <TabsTrigger value="research">
               <FlaskConical />
-              {tr('研究室')}
+              {locale === 'zh' ? '科技树' : 'Tech Tree'}
               <span>
-                {s.technologies.length}/{TECHS.length}
+                {publicOwnedCount}/{PUBLIC_TECHS.length}
+                {synthReady ? '!' : ''}
               </span>
             </TabsTrigger>
             <TabsTrigger value="market">
@@ -1607,19 +1697,39 @@ function GameView() {
           <TabsContent value="overview">
             <div className="dashboard-grid">
               <div className="main-column">
-                {/* Inline urgent Event Card RIGHT at top when unresolved! */}
-                {event && !s.eventResolved && (
-                  <section className="event-card">
-                    <div className="section-kicker">
-                      <span className="event-badge">{tr('本月事件')}</span>
-                      <span>
-                        {event.category} {tr('/ 不消耗行动点')}
-                      </span>
+                {/* Compact inline banner to re-open the Paradox-style Story Event popup whenever minimized */}
+                {storyEvent && (
+                  <button
+                    type="button"
+                    className={`pdx-inline-banner kind-${storyEvent.kind}`}
+                    onClick={() => setModal('event')}
+                  >
+                    <div>
+                      <small>
+                        {storyEvent.kind === 'synth'
+                          ? locale === 'zh'
+                            ? '☣️ 绝密危急提案 · 0 AP · 点击展开'
+                            : '☣️ TOP SECRET PROPOSAL · 0 AP · TAP TO OPEN'
+                          : storyEvent.kind === 'manifesto'
+                            ? locale === 'zh'
+                              ? '📜 理念宣言事件 · 0 AP · 点击裁决'
+                              : '📜 IDEOLOGY MANIFESTO · 0 AP · TAP TO OPEN'
+                            : storyEvent.kind === 'hack'
+                              ? locale === 'zh'
+                                ? '⚡ 全网黑客公开事件 · 0 AP · 点击裁决'
+                                : '⚡ GLOBAL BREACH ALERT · 0 AP · TAP TO OPEN'
+                              : locale === 'zh'
+                                ? `📰 待处理剧情事件 · ${storyEvent.category} · 0 AP`
+                                : `📰 PENDING DISPATCH · ${tr(storyEvent.category)} · 0 AP`}
+                      </small>
+                      <strong>
+                        {locale === 'zh'
+                          ? storyEvent.title
+                          : (storyEvent.titleEn ?? tr(storyEvent.title))}
+                      </strong>
                     </div>
-                    <h2>{event.title}</h2>
-                    <p>{event.body}</p>
-                    {renderEventBody(false)}
-                  </section>
+                    <ChevronRight size={18} />
+                  </button>
                 )}
 
                 {/* Living Kairosoft-style Pixel Office Stage (ALWAYS visible!) */}
@@ -1632,7 +1742,12 @@ function GameView() {
                       origin={s.origin}
                       training={!!p}
                       trainingPct={pPct}
-                      crowd={Math.min(3, Math.floor(s.resources.talent / 12))}
+                      staff={myStaff.slice(0, 6).map((emp) => ({
+                        id: emp.id,
+                        avatar: emp.avatar,
+                        satisfaction: emp.satisfaction,
+                        level: emp.level,
+                      }))}
                       ariaLabel={tr('CEO 坐在办公室内，模型正在训练')}
                     />
                     <span className="stage-env-tag">
@@ -1663,8 +1778,31 @@ function GameView() {
                         📊 {tr('份额')} <b>{share(s).toFixed(1)}%</b>
                       </span>
                       <span>
-                        📦 {tr('产品')} <b>{Math.round(s.product)}</b>
+                        🎯 {locale === 'zh' ? '上限' : 'Cap'} <b>{ceiling}</b>
                       </span>
+                      <button
+                        type="button"
+                        className={`charter-mini-btn team-mini-btn ${unhappyStaff > 0 ? 'warn' : ''}`}
+                        onClick={() => {
+                          setTalentSubTab('team');
+                          setTab('talent');
+                        }}
+                      >
+                        <Users size={12} />
+                        {locale === 'zh'
+                          ? `${myStaff.length}人 · ${myPerks.avgSatisfaction}%`
+                          : `${myStaff.length} · ${myPerks.avgSatisfaction}%`}
+                      </button>
+                      <button
+                        type="button"
+                        className="charter-mini-btn"
+                        onClick={() => setModal('ideology')}
+                      >
+                        <ScrollText size={12} />
+                        {locale === 'zh'
+                          ? `理念 · ${sect.code}`
+                          : `Ideal · ${sect.code}`}
+                      </button>
                     </div>
                   </div>
                 </section>
@@ -1678,8 +1816,8 @@ function GameView() {
                     </span>
                     <span>
                       {p
-                        ? tr(SCALES[p.scale].name)
-                        : tr('下一颗大的，从这里开始')}
+                        ? `${tr(SCALES[p.scale].name)} · ${locale === 'zh' ? '范式上限' : 'Cap'} ${ceiling}`
+                        : `${locale === 'zh' ? '当前范式上限' : 'Score Cap'} ${ceiling}/99`}
                     </span>
                   </div>
                   <div className="research-body single-col-clean">
@@ -1854,7 +1992,7 @@ function GameView() {
                 </section>
 
                 {/* Mobile AGI shortcut card */}
-                {s.month >= cfg.agiUnlockTurn && s.models.length > 0 && (
+                {canOpenAgi && (
                   <div className="mobile-only-block">
                     <button
                       type="button"
@@ -1862,7 +2000,13 @@ function GameView() {
                       onClick={() => setModal('agi')}
                     >
                       <Sparkles size={18} />
-                      <span>{tr('研究团队想聊聊 AGI')}</span>
+                      <span>
+                        {agiCount >= 1
+                          ? locale === 'zh'
+                            ? `宣称 AGI · ${agiCount}/4 科技 (${Math.round(claimOdds.total * 100)}%)`
+                            : `Claim AGI · ${agiCount}/4 (${Math.round(claimOdds.total * 100)}%)`
+                          : tr('研究团队想聊聊 AGI')}
+                      </span>
                       <ChevronRight size={18} />
                     </button>
                   </div>
@@ -1882,7 +2026,11 @@ function GameView() {
                     return (
                       <div className="rival-row" key={r.id}>
                         <div className="rival-avatar portrait-mini">
-                          <CeoPortrait actorId={r.id} size={34} />
+                          <CeoPortrait
+                            actorId={r.id}
+                            avatar={r.founderAvatar}
+                            size={34}
+                          />
                         </div>
                         <div>
                           <b>{rivalDisplayName(r, locale)}</b>
@@ -1892,6 +2040,9 @@ function GameView() {
                               : locale === 'zh'
                                 ? `传闻：约 ${left} 个${unit}后发布`
                                 : `Rumor: ~${left} ${unit}`}
+                            {(r.agiProgress ?? 0) >= 25
+                              ? ` · AGI ${Math.round(r.agiProgress ?? 0)}%`
+                              : ''}
                           </small>
                         </div>
                         <span className={left <= 1 ? 'rival-hot' : ''}>
@@ -1921,14 +2072,18 @@ function GameView() {
                       {tr('产品成熟度')} <b>{Math.round(s.product)}</b>
                     </span>
                   </div>
-                  {s.month >= cfg.agiUnlockTurn && (
+                  {canOpenAgi && (
                     <button
                       type="button"
                       className="text-button"
                       onClick={() => setModal('agi')}
                     >
                       <Sparkles size={15} />
-                      {tr('研究团队想聊聊 AGI')}
+                      {agiCount >= 1
+                        ? locale === 'zh'
+                          ? `宣称 AGI（${agiCount}/4 · ${Math.round(claimOdds.total * 100)}%）`
+                          : `Claim AGI (${agiCount}/4 · ${Math.round(claimOdds.total * 100)}%)`
+                        : tr('研究团队想聊聊 AGI')}
                       <ChevronRight size={14} />
                     </button>
                   )}
@@ -1960,159 +2115,108 @@ function GameView() {
             </div>
           </TabsContent>
 
-          {/* ── TECH TREE TAB ── */}
+          {/* ── KAIROSOFT TALENT HUB TAB ── */}
+          <TabsContent value="talent">
+            <TalentHub
+              game={s}
+              act={act}
+              locked={isLocked}
+              subTab={talentSubTab}
+              onSubTabChange={setTalentSubTab}
+              rivalFilter={poachRivalFilter}
+              onRivalFilterChange={setPoachRivalFilter}
+            />
+          </TabsContent>
+
+          {/* ── NODE GRAPH TECH TREE TAB (4 Domains, Tier-Free) ── */}
           <TabsContent value="research">
-            <div className="section-intro">
-              <div>
-                <h2>{tr('真正的护城河，在于范式的迭代。')}</h2>
-                <p>
-                  {tr(
-                    '升级即时改善在研模型，也会影响未来各代。每项消耗 1 个行动点。',
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="primary compact"
-                disabled={isLocked || !!p || s.ap < 1}
-                onClick={beginResearch}
-              >
-                <Plus size={16} />
-                {tr('立项模型')}
-              </button>
-            </div>
-            <div className="tech-tree">
-              {localizeContent(TECH_TIERS, tr).map((tier) => {
-                const items = localizeContent(
-                  TECHS.filter((t) => t.tier === tier.tier),
-                  tr,
-                );
-                return (
-                  <section
-                    className={`tech-tier tech-tier-${tier.tier}`}
-                    key={tier.tier}
-                    aria-labelledby={`tech-tier-${tier.tier}-title`}
-                  >
-                    <header className="tech-tier-heading">
-                      <div>
-                        <h3 id={`tech-tier-${tier.tier}-title`}>
-                          {tr('科技位阶 {0}', [
-                            String(tier.tier).padStart(2, '0'),
-                          ])}{' '}
-                          · {tier.name}
-                        </h3>
-                        <span>{tier.era}</span>
-                      </div>
-                      <span className="tech-tier-progress">
-                        {tr('已掌握 {0}/{1}', [
-                          items.filter((t) => s.technologies.includes(t.id))
-                            .length,
-                          items.length,
-                        ])}
-                      </span>
-                    </header>
-                    <div className="tech-grid">
-                      {items.map((t) => {
-                        const learned = s.technologies.includes(t.id);
-                        const reason = disabledReason(s, {
-                          type: 'tech',
-                          id: t.id,
-                        });
-                        return (
-                          <article
-                            className={`tech-card tech-tier-${t.tier} ${learned ? 'learned' : ''}`}
-                            key={t.id}
-                          >
-                            <div className="tech-top">
-                              <span>
-                                {tr('科技位阶 {0}', [
-                                  String(t.tier).padStart(2, '0'),
-                                ])}
-                              </span>
-                              {learned ? (
-                                <Check size={19} />
-                              ) : (
-                                <FlaskConical size={19} />
-                              )}
-                            </div>
-                            <h4>{t.name}</h4>
-                            <p>{t.description}</p>
-                            <small>
-                              {t.requires.length
-                                ? tr('前置：{0}', [
-                                    t.requires
-                                      .map((id) =>
-                                        tr(
-                                          TECHS.find((x) => x.id === id)!.name,
-                                        ),
-                                      )
-                                      .join(' + '),
-                                  ])
-                                : tr('基础研究 · 无前置要求')}
-                            </small>
-                            <button
-                              type="button"
-                              disabled={isLocked || !!reason}
-                              title={reason ? tr(reason) : tr('解锁科技')}
-                              onClick={() => act({ type: 'tech', id: t.id })}
-                            >
-                              {learned
-                                ? tr('已掌握')
-                                : tr('投入 ${0}M', [t.cost])}{' '}
-                              {!learned && <ArrowUpRight size={16} />}
-                            </button>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+            <TechTree
+              game={s}
+              act={act}
+              locked={isLocked}
+              onOpenStart={
+                !isLocked && !p && s.ap >= 1 ? beginResearch : undefined
+              }
+              onOpenAgi={
+                !isLocked && s.models.length > 0
+                  ? () => setModal('agi')
+                  : undefined
+              }
+            />
             <section className="agi-panel">
               <div>
                 <Sparkles size={27} />
-                <h2>{tr('关于实现AGI的承诺')}</h2>
+                <h2>
+                  {locale === 'zh'
+                    ? `AGI 宣称控制台 · ${agiCount}/4 项 ★AGI 科技`
+                    : `AGI Claim Console · ${agiCount}/4 ★AGI Techs`}
+                </h2>
                 <p>
-                  {tr('推理、自主行动、自主学习、泛化与安全，需要一起突破。')}
+                  {locale === 'zh'
+                    ? '拿到至少 1 项 ★AGI 即可宣称 AGI（1/2/3/4 项基础成功率：15% / 45% / 80% / 95% 封顶）。率先成功宣称的公司直接获胜！'
+                    : 'Hold ≥1 ★AGI tech to attempt an AGI Claim (base 15% / 45% / 80% / 95% cap). First company to succeed wins!'}
                 </p>
               </div>
               <div className="agi-gates">
-                {localizeContent(agiReadiness(s), tr).map((g) => (
-                  <div key={g.name} className={g.ready ? 'ready' : ''}>
-                    {g.ready ? (
-                      <Check size={17} />
-                    ) : (
-                      <div className="empty-check" />
-                    )}
-                    <span>
-                      {g.name}
-                      <small>
-                        {s.agiVerified
-                          ? g.hint
-                          : g.ready
-                            ? tr('团队已观察到突破')
-                            : tr('仍需研究和独立评测')}
-                      </small>
-                    </span>
-                  </div>
-                ))}
+                {agiChecklist.map((g) => {
+                  const tm = tagMetaById(g.tag);
+                  return (
+                    <div key={g.id} className={g.ready ? 'ready' : ''}>
+                      {g.ready ? (
+                        <Check size={17} />
+                      ) : (
+                        <div className="empty-check" />
+                      )}
+                      <span>
+                        {tm.icon} {locale === 'zh' ? g.name : g.nameEn}
+                        <small>
+                          {g.ready
+                            ? locale === 'zh'
+                              ? '已掌握 ★AGI 里程碑'
+                              : 'Milestone unlocked'
+                            : locale === 'zh'
+                              ? `${tm.name}线末期科技 · 解锁含 5% 灭绝风险`
+                              : `${tm.nameEn} milestone · 5% doom risk`}
+                        </small>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-              <button
-                type="button"
-                className="primary compact"
-                disabled={
-                  isLocked || s.month < cfg.agiUnlockTurn || !s.models.length
-                }
-                onClick={() => setModal('agi')}
-              >
-                {s.agiTest
-                  ? locale === 'zh'
-                    ? `独立评测剩余 ${s.agiTest} 回合`
-                    : `Audit: ${s.agiTest} turns left`
-                  : tr('听听研究团队怎么说')}
-                <ArrowRight size={17} />
-              </button>
+              <div className="agi-panel-actions">
+                <div className="agi-odds-pill">
+                  <span>{locale === 'zh' ? '当前宣称成功率' : 'Claim Odds'}</span>
+                  <strong>
+                    {agiCount === 0
+                      ? '—'
+                      : `${Math.round(claimOdds.total * 100)}%`}
+                  </strong>
+                  {claimOdds.cooldownLeft > 0 && (
+                    <small>
+                      {locale === 'zh'
+                        ? `冷却剩 ${claimOdds.cooldownLeft} ${cfg.unitZh}`
+                        : `CD ${claimOdds.cooldownLeft}t`}
+                    </small>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="primary compact"
+                  disabled={isLocked || !canOpenAgi}
+                  onClick={() => setModal('agi')}
+                >
+                  {s.agiTest
+                    ? locale === 'zh'
+                      ? `独立评测剩余 ${s.agiTest} ${cfg.unitZh}`
+                      : `Audit: ${s.agiTest} turns left`
+                    : agiCount >= 1
+                      ? locale === 'zh'
+                        ? '召开 AGI 宣称会'
+                        : 'Open AGI Claim'
+                      : tr('听听研究团队怎么说')}
+                  <ArrowRight size={17} />
+                </button>
+              </div>
             </section>
           </TabsContent>
 
@@ -2150,7 +2254,7 @@ function GameView() {
                           <span
                             key={r.id}
                             style={{
-                              width: `${s.market[seg][r.id]}%`,
+                              width: `${s.market[seg][r.id] ?? 0}%`,
                               background: r.color,
                             }}
                           />
@@ -2161,12 +2265,16 @@ function GameView() {
                       { id: 'player', name: s.company, color: '#a0be36' },
                       ...s.rivals,
                     ]
-                      .sort((a, b) => s.market[seg][b.id] - s.market[seg][a.id])
+                      .sort(
+                        (a, b) =>
+                          (s.market[seg][b.id] ?? 0) -
+                          (s.market[seg][a.id] ?? 0),
+                      )
                       .map((r) => (
                         <div className="market-row" key={r.id}>
                           <span style={{ background: r.color }} />
                           <b>{rivalDisplayName(r, locale)}</b>
-                          <span>{s.market[seg][r.id].toFixed(1)}%</span>
+                          <span>{(s.market[seg][r.id] ?? 0).toFixed(1)}%</span>
                         </div>
                       ))}
                   </section>
@@ -2185,7 +2293,11 @@ function GameView() {
                     <strong>{money(f.revenue)}</strong>
                   </div>
                   <div>
-                    <small>{tr('团队、算力与训练')}</small>
+                    <small>
+                      {locale === 'zh'
+                        ? `总支出（含薪资 $${f.payroll.toFixed(1)}M）`
+                        : `Expense (Payroll $${f.payroll.toFixed(1)}M)`}
+                    </small>
                     <strong>{money(f.expense)}</strong>
                   </div>
                   <div>
@@ -2276,7 +2388,12 @@ function GameView() {
                 </Table>
               </div>
             </section>
-            <RivalIntel game={s} />
+            <RivalIntel
+              game={s}
+              act={act}
+              locked={isLocked}
+              onPoachRival={openPoachFor}
+            />
           </TabsContent>
 
           {/* ── REPORTS / BLAST GALLERY TAB ── */}
@@ -2397,13 +2514,22 @@ function GameView() {
               <Trophy size={16} />
               {tr('查看最终成绩')}
             </button>
-          ) : !s.eventResolved ? (
+          ) : storyEvent ? (
             <button
               type="button"
-              className="primary mobile-next-btn event-pulse-btn"
+              className={`primary mobile-next-btn event-pulse-btn ${storyEvent.kind === 'synth' ? 'synth-btn' : ''}`}
               onClick={() => setModal('event')}
             >
-              📰 {tr('处理本回合事件')}
+              {storyEvent.kind === 'synth'
+                ? '☣️'
+                : storyEvent.kind === 'manifesto'
+                  ? '📜'
+                  : '📰'}{' '}
+              {storyEvent.kind === 'synth'
+                ? locale === 'zh'
+                  ? '裁决绝密提案'
+                  : 'Secret Proposal'
+                : tr('处理本回合事件')}
               <ArrowRight size={16} />
             </button>
           ) : (
@@ -2417,7 +2543,7 @@ function GameView() {
             </button>
           )}
         </div>
-        <nav className="mobile-nav-bar" aria-label="Primary navigation">
+        <nav className="mobile-nav-bar nav-6" aria-label="Primary navigation">
           {[
             { id: 'overview', icon: Layers, label: tr('总览') },
             {
@@ -2425,6 +2551,13 @@ function GameView() {
               icon: Zap,
               label: tr('行动'),
               badge: s.ap > 0 && !s.ending ? String(s.ap) : undefined,
+            },
+            {
+              id: 'talent',
+              icon: Users,
+              label: locale === 'zh' ? '人才' : 'Team',
+              badge: unhappyStaff > 0 ? '!' : `${myStaff.length}`,
+              alert: unhappyStaff > 0,
             },
             {
               id: 'research',
@@ -2450,27 +2583,48 @@ function GameView() {
                 setTab(item.id);
               }}
             >
-              <item.icon size={18} />
+              <item.icon size={17} />
               <span>{item.label}</span>
-              {item.badge && <em className="nav-badge">{item.badge}</em>}
+              {item.badge && (
+                <em className={`nav-badge ${item.alert ? 'alert' : ''}`}>
+                  {item.badge}
+                </em>
+              )}
             </button>
           ))}
         </nav>
       </div>
 
-      {/* ── EVENT MODAL (Instant access from sticky bottom dock!) ── */}
-      <ModalBox
-        open={modal === 'event' && !!event && !s.eventResolved}
+      {/* ── PARADOX-STYLE UNIFIED STORY EVENT DISPATCH MODAL ── */}
+      <StoryEventModal
+        open={modal === 'event' && !!storyEvent}
         onClose={() => setModal(null)}
-        title={event?.title ?? ''}
-        description={`${event?.category ?? ''} ${tr('/ 不消耗行动点')}`}
+        game={s}
+        event={storyEvent}
+        act={act}
+        locked={isLocked}
+      />
+
+      {/* ── UNIFIED 4-AXIS IDEOLOGY SPECTRUM MODAL ── */}
+      <ModalBox
+        open={modal === 'ideology'}
+        onClose={() => setModal(null)}
+        title={`🧭 ${locale === 'zh' ? '统一理念光谱 · AI 宗派' : 'Unified 4-Axis Ideology'}`}
+        description={
+          locale === 'zh'
+            ? `当前代号 ${sect.code} · ${sect.title}（由你的发版、行动、外交与剧情事件实时塑造，与全体人才共用！）`
+            : `Code ${sect.code} · ${sect.title} (shaped continuously by your launches, actions & events—shared with all talent!)`
+        }
+        wide
       >
-        {event && (
-          <div className="event-modal-body">
-            <p className="event-modal-text">{event.body}</p>
-            {renderEventBody(true)}
+        <div className="sect-card-box compact-sect">
+          <div className="sect-card-top">
+            <span className="sect-code-pill">{sect.code}</span>
+            <small>{sect.title}</small>
           </div>
-        )}
+          <p>{sect.subtitle}</p>
+        </div>
+        <IdeologySpectrumPanel ideology={s.ideology} />
       </ModalBox>
 
       {/* ── START RESEARCH MODAL ── */}
@@ -2743,57 +2897,174 @@ function GameView() {
         )}
       </ModalBox>
 
-      {/* ── AGI MODAL ── */}
+      {/* ── AGI CLAIM MODAL ── */}
       <ModalBox
         open={modal === 'agi'}
         onClose={() => setModal(null)}
         title={tr('“我们可能已经拥有 AGI。”')}
-        description={tr(
-          '研究团队说得很认真。你已经听过很多次，但这次也许不同。',
-        )}
+        description={
+          locale === 'zh'
+            ? `已掌握 ${agiCount}/4 项 ★AGI 科技 · 已解锁常规科技 ${publicOwnedCount}/${PUBLIC_TECHS.length}。拿到越多 ★AGI，宣称成功率越高（4/4 封顶 95%）。`
+            : `Holding ${agiCount}/4 ★AGI milestones (${publicOwnedCount}/${PUBLIC_TECHS.length} techs). More milestones = higher Claim success (capped at 95% for 4/4).`
+        }
         wide
       >
         <div className="agi-gates">
-          {localizeContent(agiReadiness(s), tr).map((g) => (
-            <div key={g.name} className={g.ready ? 'ready' : ''}>
-              {g.ready ? <Check size={18} /> : <CircleHelp size={18} />}
-              <span>
-                {g.name}
-                <small>
-                  {s.agiVerified
-                    ? g.hint
-                    : g.ready
-                      ? tr('观察到突破')
-                      : tr('证据尚不充分')}
-                </small>
-              </span>
-            </div>
-          ))}
+          {agiChecklist.map((g) => {
+            const tm = tagMetaById(g.tag);
+            return (
+              <div key={g.id} className={g.ready ? 'ready' : ''}>
+                {g.ready ? <Check size={18} /> : <CircleHelp size={18} />}
+                <span>
+                  {tm.icon} {locale === 'zh' ? g.name : g.nameEn}
+                  <small>
+                    {g.ready
+                      ? locale === 'zh'
+                        ? '已掌握'
+                        : 'Unlocked'
+                      : locale === 'zh'
+                        ? `未解锁（${tm.name}线）`
+                        : `Locked (${tm.nameEn})`}
+                  </small>
+                </span>
+              </div>
+            );
+          })}
         </div>
-        <p className="warning-box">
-          {tr(
-            '立即宣布将结束本局并接受独立评测。任何关键门槛未满足，都会进入 PPT AGI 结局。',
+
+        <div className="agi-chance-card">
+          <div className="agi-chance-hero">
+            <span>
+              {locale === 'zh' ? '本次宣称 AGI 获认可概率' : 'Estimated Claim Success'}
+            </span>
+            <strong
+              className={
+                claimOdds.total >= 0.75
+                  ? 'tone-high'
+                  : claimOdds.total >= 0.4
+                    ? 'tone-mid'
+                    : 'tone-low'
+              }
+            >
+              {agiCount === 0
+                ? '0%'
+                : `${Math.round(claimOdds.total * 100)}%`}
+            </strong>
+          </div>
+          {agiCount > 0 ? (
+            <div className="agi-chance-breakdown">
+              <span>
+                {locale === 'zh'
+                  ? `基础 (${agiCount}/4)`
+                  : `Base (${agiCount}/4)`}{' '}
+                <b>{Math.round(claimOdds.base * 100)}%</b>
+              </span>
+              <span>
+                {locale === 'zh' ? '社会信任' : 'Trust'}{' '}
+                <b>
+                  {claimOdds.trustMod >= 0 ? '+' : ''}
+                  {Math.round(claimOdds.trustMod * 100)}%
+                </b>
+              </span>
+              <span>
+                {locale === 'zh' ? '安全护栏' : 'Safety Tech'}{' '}
+                <b>+{Math.round(claimOdds.safetyMod * 100)}%</b>
+              </span>
+              <span>
+                {locale === 'zh' ? '独立评测' : 'Audit'}{' '}
+                <b>+{Math.round(claimOdds.auditMod * 100)}%</b>
+              </span>
+              {claimOdds.ideologyMod > 0 && (
+                <span>
+                  {locale === 'zh' ? '安全理念' : 'Safety Ideal'}{' '}
+                  <b>+{Math.round(claimOdds.ideologyMod * 100)}%</b>
+                </span>
+              )}
+              <small>
+                {locale === 'zh'
+                  ? `档位上限 ${Math.round(claimOdds.maxCap * 100)}%`
+                  : `Cap ${Math.round(claimOdds.maxCap * 100)}%`}
+              </small>
+            </div>
+          ) : (
+            <small>
+              {locale === 'zh'
+                ? '请先在科技树点亮至少 1 项 ★AGI 末期科技（1→15% / 2→45% / 3→80% / 4→95%）。'
+                : 'Unlock at least 1 ★AGI tech first (1→15% / 2→45% / 3→80% / 4→95%).'}
+            </small>
           )}
+        </div>
+
+        {synthReady ? (
+          <p className="warning-box synth-hint">
+            ☣️{' '}
+            {locale === 'zh'
+              ? '提示：科技树末端已解锁隐藏危险科技【人工意识 (Artificial Consciousness)】！你也可以暂不宣称，去解锁终极彩蛋结局（含 20% 灭绝风险）。'
+              : 'Hint: Secret tech [Artificial Consciousness] is now unlocked on the Tech Tree! Hold off claiming to pursue a secret ending (20% doom risk).'}
+          </p>
+        ) : s.synthDecision === 'rejected' ? (
+          <p className="warning-box">
+            🛡️{' '}
+            {locale === 'zh'
+              ? '你已拒绝并永久封存了「人工意识」提案，该科技本局不会出现。专心宣称 AGI 吧！'
+              : 'You rejected & sealed the Artificial Consciousness proposal. Focus on claiming AGI!'}
+          </p>
+        ) : agiCount === 4 && synthWaitLeft !== null ? (
+          <p className="warning-box synth-hint">
+            ✨{' '}
+            {locale === 'zh'
+              ? `全部 4 项 ★AGI 已点亮！若暂不宣称，再等 ${synthWaitLeft} 个${cfg.unitZh}（满半年）公司里的加速主义核心似乎将递交一份疯狂提案……`
+              : `All 4 ★AGI techs unlocked! Waiting ${synthWaitLeft} more turn(s) (6 months total) without claiming will trigger a secret proposal…`}
+          </p>
+        ) : null}
+
+        <p className="warning-box">
+          {claimOdds.cooldownLeft > 0
+            ? locale === 'zh'
+              ? `⏳ 舆论冷却中：上次宣称翻车后，还需等待 ${claimOdds.cooldownLeft} 个${cfg.unitZh}才能再次宣称（已翻车 ${s.agiClaimFailures} 次）。`
+              : `⏳ Cooldown active: wait ${claimOdds.cooldownLeft} more turn(s) before claiming again (${s.agiClaimFailures} failed claim(s)).`
+            : locale === 'zh'
+              ? '宣称成功将立即赢得本局！若宣称失败（未被社会与同行认可），不会直接结束游戏，但会遭受：信任 -22、耐心 -18、热度 -20、士气 -6、企业吸引力临时 -40%、下次融资 -30%，并进入冷却期！'
+              : 'Success wins immediately! Failure does NOT end the run (unless trust/patience hit 0), but slashes trust (-22), patience (-18), hype (-20), morale (-6), enterprise appeal (-40%), next funding (-30%), and adds a cooldown!'}
         </p>
+
         <div className="agi-options">
           {[
             {
               choice: 'announce' as const,
-              title: tr('立即宣布 AGI'),
-              hint: tr('全网聚焦，然后揭晓最终结局'),
+              title:
+                locale === 'zh'
+                  ? `召开 AGI 宣称会 · 成功率 ${Math.round(claimOdds.total * 100)}%`
+                  : `Claim AGI Now · ${Math.round(claimOdds.total * 100)}%`,
+              hint:
+                claimOdds.cooldownLeft > 0
+                  ? locale === 'zh'
+                    ? `冷却中（剩余 ${claimOdds.cooldownLeft} ${cfg.unitZh}）`
+                    : `On cooldown (${claimOdds.cooldownLeft}t left)`
+                  : agiCount === 0
+                    ? locale === 'zh'
+                      ? '需至少 1 项 ★AGI 科技'
+                      : 'Requires ≥1 ★AGI tech'
+                    : locale === 'zh'
+                      ? '消耗 1 AP · 1/2/3/4 项基础 15/45/80/95%（4/4 留 5% 节目效果）'
+                      : 'Costs 1 AP · Win on roll, or face backlash & cooldown',
             },
             {
               choice: 'test' as const,
               title: s.agiTest
                 ? locale === 'zh'
-                  ? `评测进行中 · 剩余 ${s.agiTest} 回合`
+                  ? `评测进行中 · 剩余 ${s.agiTest} ${cfg.unitZh}`
                   : `Auditing · ${s.agiTest} turns left`
                 : locale === 'zh'
-                  ? `独立评测 ${cfg.agiTestTurns} 回合 · $12M`
-                  : `Audit ${cfg.agiTestTurns} turns · $12M`,
+                  ? `独立评测背书 ${cfg.agiTestTurns} ${cfg.unitZh} · $12M`
+                  : `Independent Audit (${cfg.agiTestTurns}t) · $12M`,
               hint: s.agiVerified
-                ? tr('评测已完成，全部门槛已公开')
-                : tr('独立验证，公开所有门槛；期间照常经营'),
+                ? locale === 'zh'
+                  ? '已完成背书：宣称 AGI 成功率永久 +8%'
+                  : 'Verified: permanent +8% AGI Claim bonus'
+                : locale === 'zh'
+                  ? '邀请外部权威验证，完成后宣称 AGI 成功率 +8%'
+                  : 'External verification adding +8% Claim success once done',
             },
             {
               choice: 'product' as const,
@@ -2809,8 +3080,10 @@ function GameView() {
                 !!disabledReason(s, { type: 'agi', choice: o.choice })
               }
               onClick={() => {
-                if (act({ type: 'agi', choice: o.choice }))
-                  setModal(o.choice === 'announce' ? 'ending' : null);
+                if (act({ type: 'agi', choice: o.choice })) {
+                  // dispatch() automatically opens Ending modal on win/fired or dud Report on failed claim!
+                  setModal(null);
+                }
               }}
             >
               <span>
@@ -2886,7 +3159,12 @@ function GameView() {
                     onClick={() => setVariant(i)}
                     aria-label={tr('选择第 {0} 款外观', [i + 1])}
                   >
-                    <CeoPortrait actorId="player" variant={i} size={34} />
+                    <CeoPortrait
+                      actorId="player"
+                      variant={i}
+                      origin={s.origin}
+                      size={34}
+                    />
                     <span>0{i + 1}</span>
                   </button>
                 ),
@@ -2901,27 +3179,108 @@ function GameView() {
         open={modal === 'ending' && !!ending}
         onClose={() => setModal(null)}
         title={ending?.title ?? ''}
-        description={ending?.tag ?? ''}
+        description={`${ending?.badge ?? ''} · ${ending?.tag ?? ''}`}
         wide
+        className={
+          isExtinctionEnding(s.ending)
+            ? 'ending-modal-doom'
+            : isSecretSynthEnding(s.ending)
+              ? `ending-modal-${s.ending}`
+              : ''
+        }
       >
         <NuclearChairCanvas
-          intensity={Math.max(
-            s.ending === 'bankrupt' || s.ending === 'fired' || s.ending === 'ppt'
-              ? 82
-              : 15,
-            ...playerReports.map((r) => r.index),
-          )}
+          intensity={
+            s.ending === 'rival_agi'
+              ? 100
+              : Math.max(
+                  s.ending === 'bankrupt' || s.ending === 'fired' ? 82 : 15,
+                  ...playerReports.map((r) => r.index),
+                )
+          }
           actorId={
-            s.ending === 'bankrupt' || s.ending === 'fired' || s.ending === 'ppt'
+            s.ending === 'bankrupt' ||
+            s.ending === 'fired' ||
+            s.ending === 'rival_agi' ||
+            isExtinctionEnding(s.ending)
               ? 'player'
               : playerReports.at(-1)
                 ? victimActorId(playerReports.at(-1)!)
                 : 'player'
           }
+          endingId={s.ending ?? undefined}
           variant={variant}
           origin={s.origin}
           playKey={s.history.length}
         />
+        {isExtinctionEnding(s.ending) && s.doomTriggerCompany && (
+          <p className="warning-box doom-culprit-box">
+            ☢️{' '}
+            {locale === 'zh'
+              ? `全员败北 · 事故溯源：${s.doomTriggerCompany} 在 ${gameDateLabel(s)} 解锁【${s.doomTriggerTech ?? 'AGI'}】时触发了 AI 失控判定！没有一家公司幸免。`
+              : `EVERYONE LOSES · Triggered by ${s.doomTriggerCompany} unlocking [${tr(s.doomTriggerTech ?? 'AGI')}] on ${gameDateLabel(s)}.`}
+          </p>
+        )}
+        {s.ending === 'rival_agi' && agiWinner && (
+          <p className="warning-box">
+            🏆{' '}
+            {locale === 'zh'
+              ? `胜出者：${rivalDisplayName(agiWinner, locale)} 在 ${gameDateLabel(s)} 率先成功宣称 AGI。`
+              : `Winner: ${rivalDisplayName(agiWinner, locale)} successfully claimed AGI first on ${gameDateLabel(s)}.`}
+          </p>
+        )}
+        {isMundaneEnding(s.ending) && scoreBoard.length > 0 && (
+          <div className="score-victory-box">
+            <h4>
+              📊{' '}
+              {locale === 'zh'
+                ? '2036 平凡纪元 · 全行业综合实力榜（分数胜利）'
+                : '2036 Mundane Era · Final Score Leaderboard'}
+            </h4>
+            <div className="score-victory-list">
+              {scoreBoard.slice(0, 6).map((row, idx) => (
+                <div
+                  key={row.id}
+                  className={`sv-row ${idx === 0 ? 'champion' : ''} ${row.isPlayer ? 'is-player' : ''}`}
+                >
+                  <span className="sv-rank">#{idx + 1}</span>
+                  <span className="sv-name">
+                    <i style={{ background: row.color }} />
+                    {row.isPlayer
+                      ? `${s.company} (${locale === 'zh' ? '你' : 'You'})`
+                      : locale === 'zh'
+                        ? (row.nameZh ?? row.name)
+                        : row.name}
+                  </span>
+                  <small>
+                    {row.sharePct}% · {locale === 'zh' ? '模' : 'M'}
+                    {row.modelAvg} · {locale === 'zh' ? '科' : 'T'}
+                    {row.techCount}
+                    {row.agiCount > 0 ? ` (★${row.agiCount})` : ''}
+                  </small>
+                  <strong>{row.score}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="sect-card-box">
+          <div className="sect-card-top">
+            <span className="sect-code-pill">{sect.code}</span>
+            <small>
+              📜 {locale === 'zh' ? 'AI 宗派诊断书' : 'AI SECT DIAGNOSIS'}
+            </small>
+          </div>
+          <h3>{sect.title}</h3>
+          <p>{sect.subtitle}</p>
+          {sect.traits.length > 0 && (
+            <div className="sect-traits">
+              {sect.traits.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
+          )}
+        </div>
         <blockquote>{ending?.quote}</blockquote>
         <p className="ending-description">{ending?.description}</p>
         <div className="ending-stats">
@@ -2947,10 +3306,19 @@ function GameView() {
             type="button"
             className="primary compact"
             disabled={!!busyLabel}
+            onClick={() => void generateExport('ending-gif')}
+          >
+            <Film size={16} />
+            {busyLabel || tr('结局动图 GIF')}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={!!busyLabel}
             onClick={() => void generateExport('ending')}
           >
             <ImageIcon size={16} />
-            {busyLabel || tr('生成结局战报卡')}
+            {tr('生成结局战报卡')}
           </button>
           <button
             type="button"
@@ -3192,8 +3560,8 @@ function Help({ open, close }: { open: boolean; close: () => void }) {
       title={tr('三十秒，学会做 CEO。')}
       description={
         locale === 'zh'
-          ? '目标：从 2022 经营到 2032（标准局 40 季 / 史诗局 120 月），或提前达成真正的 AGI。'
-          : 'Goal: survive 2022–2032 (Standard 40 Q / Epic 120 M), or unlock true AGI early.'
+          ? '目标：从 2022 经营到 2036（标准局 56 季 / 史诗局 168 月），率先宣称 AGI、探索人工意识彩蛋，或以 2036 综合分数胜出。'
+          : 'Goal: 2022–2036 (Standard 56 Q / Epic 168 M)—claim AGI first, unlock secret Artificial Consciousness endings, or win on 2036 Score!'
       }
       wide
     >
@@ -3247,8 +3615,8 @@ function Help({ open, close }: { open: boolean; close: () => void }) {
         <p>
           <b>{tr('胜利路线：')}</b>
           {locale === 'zh'
-            ? '真正 AGI、全球垄断、开源统治、最赚钱公司。也可能是 PPT AGI、破产、被董事会踢走，或活满十年。'
-            : 'True AGI, global monopoly, open-source dominance, or highest profit. Watch out for PPT AGI, bankruptcy, or board removal.'}
+            ? '7 大核心结局（1 种普通 AGI 胜 + 3 种「人工意识」彩蛋结局 + 3 种全员败北 AI 毁灭人类结局）。若拖到 2036 年仍无奇迹或灾难发生，则进入平凡纪元并按综合实力最高者获得分数胜利！'
+            : '7 core endings (1 AGI win, 3 Artificial Consciousness secret endings, 3 universal-loss AI extinctions). Reaching 2036 with no miracle or doom triggers a mundane Score Victory!'}
         </p>
         <p>
           <b>{tr('战报分享：')}</b>
@@ -3299,10 +3667,10 @@ function CashChart({ game }: { game: GameState }) {
           2022
         </text>
         <text x="332" y="179">
-          2027
+          2029
         </text>
         <text x="635" y="179">
-          2032
+          2036
         </text>
         <text x="40" y="18">
           {tr('现金 / M')}

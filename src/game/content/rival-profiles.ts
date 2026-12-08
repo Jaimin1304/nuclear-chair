@@ -1,5 +1,6 @@
 import type { Locale } from '../../i18n';
 import type { GameState, Rival } from '../state';
+import { SURPRISE_ENTRANTS } from './entrants';
 
 export const RIVAL_PROFILES = [
   {
@@ -91,11 +92,91 @@ export const RIVAL_PROFILES = [
 export const rivalProfile = (id: string) =>
   RIVAL_PROFILES.find((p) => p.id === id);
 
+/** Unified descriptor for original 6 rivals, surprise cross-industry entrants, AND founder spin-offs. */
+export function describeRival(
+  r: Rival,
+  locale: Locale,
+  tr: (s: string) => string,
+): {
+  title: string;
+  subtitle: string;
+  personality: string;
+  background: string;
+  quirk: string;
+  rule: string;
+  originTag: string | null;
+} {
+  const p = rivalProfile(r.id);
+  if (p) {
+    return {
+      title: locale === 'zh' ? p.nameZh : p.name,
+      subtitle: locale === 'zh' ? p.name : p.nameZh,
+      personality: tr(r.personality),
+      background: tr(p.background),
+      quirk: tr(p.quirk),
+      rule: tr(p.rule),
+      originTag: null,
+    };
+  }
+  const title = locale === 'zh' ? (r.nameZh ?? r.name) : r.name;
+  const subtitle = locale === 'zh' ? r.name : (r.nameZh ?? r.name);
+  if (r.originKind === 'spinoff') {
+    return {
+      title,
+      subtitle,
+      personality:
+        locale === 'zh'
+          ? r.personality
+          : (r.personalityEn ?? 'Founder Spin-off · Agile Challenger'),
+      background:
+        locale === 'zh'
+          ? (r.background ?? '由核心人才出走创立的新锐实验室，继承了原公司的部分核心技术。')
+          : (r.backgroundEn ??
+              'An agile challenger spun off by a departing star researcher, carrying inherited core tech.'),
+      quirk:
+        locale === 'zh'
+          ? (r.quirkName ?? '出走创业')
+          : (r.quirkNameEn ?? 'Spin-Off Velocity'),
+      rule:
+        locale === 'zh'
+          ? (r.quirkRule ?? '继承了前东家部分已解锁科技，并自带核心创始团队。')
+          : (r.quirkRuleEn ??
+              'Inherited unlocked technologies and loyal colleagues from its parent company.'),
+      originTag: locale === 'zh' ? '🚀 人才创业' : '🚀 Spin-off',
+    };
+  }
+  return {
+    title,
+    subtitle,
+    personality:
+      locale === 'zh'
+        ? r.personality
+        : (r.personalityEn ?? 'New Entrant · Cross-Industry'),
+    background:
+      locale === 'zh'
+        ? (r.background ?? '中途高调宣布进军 AI 界的跨界新对手。')
+        : (r.backgroundEn ??
+            'A surprise cross-industry giant that entered the AI race mid-campaign.'),
+    quirk:
+      locale === 'zh'
+        ? (r.quirkName ?? '跨界入局')
+        : (r.quirkNameEn ?? 'Fresh Backing'),
+    rule:
+      locale === 'zh'
+        ? (r.quirkRule ?? '携资金与专属赛道优势中途切入 AI 竞争。')
+        : (r.quirkRuleEn ?? 'Entered mid-race with fresh capital and domain data.'),
+    originTag: locale === 'zh' ? '⚡ 跨界新锐' : '⚡ Entrant',
+  };
+}
+
 export function rivalDisplayName(
-  r: Pick<Rival, 'id' | 'name'>,
+  r: Pick<Rival, 'id' | 'name' | 'nameZh'>,
   locale: Locale,
 ): string {
-  return locale === 'zh' ? (rivalProfile(r.id)?.nameZh ?? r.name) : r.name;
+  if (locale === 'zh') {
+    return rivalProfile(r.id)?.nameZh ?? r.nameZh ?? r.name;
+  }
+  return r.name;
 }
 
 export function rivalIndexByName(name: string): number {
@@ -103,12 +184,19 @@ export function rivalIndexByName(name: string): number {
 }
 
 export function rivalIdByName(name: string): string | undefined {
-  return RIVAL_PROFILES.find((p) => p.name === name || p.nameZh === name)?.id;
+  const base = RIVAL_PROFILES.find((p) => p.name === name || p.nameZh === name);
+  if (base) return base.id;
+  return SURPRISE_ENTRANTS.find((e) => e.name === name || e.nameZh === name)?.id;
 }
 
 export function rivalCompanyName(name: string, locale: Locale): string {
   const profile = RIVAL_PROFILES[rivalIndexByName(name)];
-  return locale === 'zh' && profile ? profile.nameZh : name;
+  if (profile) return locale === 'zh' ? profile.nameZh : profile.name;
+  const entrant = SURPRISE_ENTRANTS.find(
+    (e) => e.name === name || e.nameZh === name,
+  );
+  if (entrant) return locale === 'zh' ? entrant.nameZh : entrant.name;
+  return name;
 }
 
 export function rivalNewsText(
@@ -120,6 +208,10 @@ export function rivalNewsText(
     if (news.text.startsWith(p.name + ' ') || news.text.startsWith(p.name + '：'))
       return p.nameZh + news.text.slice(p.name.length);
   }
+  for (const e of SURPRISE_ENTRANTS) {
+    if (news.text.startsWith(e.name + ' ') || news.text.startsWith(e.name + '：'))
+      return e.nameZh + news.text.slice(e.name.length);
+  }
   return news.text;
 }
 
@@ -128,10 +220,13 @@ export function recentRivalNews(s: GameState, r: Rival) {
     .filter(
       (n) =>
         n.month <= s.month &&
-        n.kind === 'rival' &&
+        (n.kind === 'rival' || n.kind === 'warning') &&
         (n.rivalId === r.id ||
           n.text.startsWith(r.name + ' ') ||
-          n.text.startsWith(r.name + '：')),
+          n.text.startsWith(r.name + '：') ||
+          (r.nameZh &&
+            (n.text.startsWith(r.nameZh + ' ') ||
+              n.text.startsWith(r.nameZh + '：')))),
     )
     .slice(0, 3);
 }

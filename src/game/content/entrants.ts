@@ -1,0 +1,243 @@
+import type { Dimension, IdeologyVector, Price } from '../state';
+
+export interface SurpriseEntrantSpec {
+  id: string;
+  name: string;
+  nameZh: string;
+  headline: string;
+  headlineEn: string;
+  color: string;
+  personality: string;
+  personalityEn: string;
+  background: string;
+  backgroundEn: string;
+  quirkName?: string;
+  quirkNameEn?: string;
+  quirkRule?: string;
+  quirkRuleEn?: string;
+  cash: number;
+  researchPower: number;
+  aggressiveness: number;
+  openness: number;
+  costEfficiency: number;
+  price: Price;
+  free: number;
+  cadence: [number, number];
+  specialtyDims: Dimension[];
+  ideology: IdeologyVector;
+  techAffinity: string[];
+}
+
+/** 8 surprise cross-industry entrants that can randomly announce entering the AI race mid-game! */
+export const SURPRISE_ENTRANTS: readonly SurpriseEntrantSpec[] = [
+  {
+    id: 'voltauto',
+    name: 'VoltAuto AI',
+    nameZh: '雷霆汽车智驾',
+    headline: '宣布跨界进军通用 AI：“车轮上跑着两百万块芯片，闲着也是闲着！”',
+    headlineEn: 'entered the AI race: "We already have two million GPUs on wheels!"',
+    color: '#e11d48',
+    personality: '车企跨界 · 物理世界狂人',
+    personalityEn: 'EV Giant · Physical AI',
+    background: '手握海量真实道路视频与自研智驾芯片的新能源巨头，高调杀入世界模型与具身赛道。',
+    backgroundEn: 'An EV titan flooding world-model training with billions of real road-camera hours.',
+    quirkName: '路测数据海',
+    quirkNameEn: 'Fleet Data Flood',
+    quirkRule: '擅长多模态与 Agent，偏好世界模型路线。',
+    quirkRuleEn: 'Specializes in Multimodal & Agent capabilities.',
+    cash: 980,
+    researchPower: 8.2,
+    aggressiveness: 0.78,
+    openness: 0.25,
+    costEfficiency: 0.72,
+    price: 'standard',
+    free: 10,
+    cadence: [4, 5],
+    specialtyDims: ['multimodal', 'agent'],
+    ideology: { openness: 1, pacing: 1, governance: 0, mission: 1 },
+    techAffinity: ['multimodal_corpus', 'native_video', 'tool_agent', 'physics_dataset'],
+  },
+  {
+    id: 'greencard',
+    name: 'Emerald Silicon',
+    nameZh: '绿卡芯片研究院',
+    headline: '宣布不再只卖铲子：“顺手把自用万卡集群训成了基础模型。”',
+    headlineEn: 'stopped only selling shovels and launched its own frontier lab.',
+    color: '#16a34a',
+    personality: '算力霸主 · 卖水人下场',
+    personalityEn: 'GPU Titan · Vertical Stack',
+    background: '垄断全球训练卡的硬件巨兽终于亲自下场，模型推理效率与算子优化先天拉满。',
+    backgroundEn: 'The silicon monopolist came down from the mountain with unbeatable kernel efficiency.',
+    cash: 1550,
+    researchPower: 8.8,
+    aggressiveness: 0.55,
+    openness: 0.85,
+    costEfficiency: 1.0,
+    price: 'low',
+    free: 10,
+    cadence: [4, 6],
+    specialtyDims: ['efficiency', 'coding'],
+    ideology: { openness: -2, pacing: 0, governance: 1, mission: -1 },
+    techAffinity: ['quantization', 'moe', 'custom_asic', 'pim_chip'],
+  },
+  {
+    id: 'pulsecore',
+    name: 'PulseCore AI',
+    nameZh: '脉动智核',
+    headline: '带着十亿短视频日活宣布 All in AI：“算法推荐已经是过去式！”',
+    headlineEn: 'jumped into AI with a billion short-video users behind them.',
+    color: '#2563eb',
+    personality: '流量巨兽 · 超级应用',
+    personalityEn: 'App Factory · Viral Growth',
+    background: '以极致 AB 测试与全天候加班闻名的内容大厂，一夜之间给所有 App 塞满 AI 入口。',
+    backgroundEn: 'A relentless consumer app factory injecting AI into every feed overnight.',
+    cash: 1200,
+    researchPower: 8.4,
+    aggressiveness: 0.92,
+    openness: 0.35,
+    costEfficiency: 0.88,
+    price: 'low',
+    free: 25,
+    cadence: [3, 4],
+    specialtyDims: ['multimodal', 'efficiency'],
+    ideology: { openness: 1, pacing: 2, governance: -1, mission: 2 },
+    techAffinity: ['data_clean', 'multimodal_corpus', 'long_context', 'tool_agent'],
+  },
+  {
+    id: 'polaris',
+    name: 'Polaris Commerce',
+    nameZh: '北极星云商',
+    headline: '宣布进军 AI 界：“顺便把每个购物车都改造成 Agent！”',
+    headlineEn: 'announced an AI division aimed straight at enterprise budgets.',
+    color: '#d97706',
+    personality: '电商云霸 · 企业收割',
+    personalityEn: 'Cloud Retail · Enterprise',
+    background: '背靠全球电商与公有云基础设施，主攻企业级 Agent 采购与高安全合规合同。',
+    backgroundEn: 'Backed by retail cloud scale, laser-focused on Fortune 500 agent workflows.',
+    cash: 1320,
+    researchPower: 7.4,
+    aggressiveness: 0.52,
+    openness: 0.1,
+    costEfficiency: 0.8,
+    price: 'standard',
+    free: 0,
+    cadence: [4, 6],
+    specialtyDims: ['agent', 'efficiency'],
+    ideology: { openness: 2, pacing: -1, governance: 2, mission: 2 },
+    techAffinity: ['long_context', 'tool_agent', 'rlhf', 'multi_agent'],
+  },
+  {
+    id: 'pixelcraft',
+    name: 'PixelForge AI',
+    nameZh: '像素工坊互动',
+    headline: '游戏大厂宣布进军 AI 界：“我们只是想让 NPC 真的会骂人。”',
+    headlineEn: 'joined the AI race after its interactive game-engine sims went viral.',
+    color: '#9333ea',
+    personality: '游戏跨界 · 仿真狂魔',
+    personalityEn: 'Game Studio · Sim Engines',
+    background: '从实时物理渲染转战交互式世界模型，意外深受年轻开发者与消费者追捧。',
+    backgroundEn: 'Pivoted from real-time 3D game engines into interactive world models.',
+    cash: 640,
+    researchPower: 7.6,
+    aggressiveness: 0.6,
+    openness: 0.82,
+    costEfficiency: 0.7,
+    price: 'low',
+    free: 25,
+    cadence: [4, 5],
+    specialtyDims: ['multimodal', 'coding'],
+    ideology: { openness: -1, pacing: 0, governance: -2, mission: 0 },
+    techAffinity: ['data_clean', 'multimodal_corpus', 'native_video', 'physics_dataset'],
+  },
+  {
+    id: 'dune',
+    name: 'Dune Sovereign AI',
+    nameZh: '沙丘主权智算',
+    headline: '挥舞主权基金支票宣布进军 AI：“钱和光伏电都不是问题，只要最顶尖的科学家！”',
+    headlineEn: 'entered with sovereign wealth billions and an aggressive global hiring spree.',
+    color: '#b45309',
+    personality: '主权金主 · 钞能力挖角',
+    personalityEn: 'Sovereign Fund · Big Checks',
+    background: '坐拥廉价沙漠光伏电站与海量现金，最喜欢用三倍年薪横扫全球 AI 人才池。',
+    backgroundEn: 'Armed with cheap solar gigawatts and triple-salary poaching offers.',
+    cash: 1850,
+    researchPower: 7.8,
+    aggressiveness: 0.88,
+    openness: 0.9,
+    costEfficiency: 0.45,
+    price: 'low',
+    free: 25,
+    cadence: [4, 5],
+    specialtyDims: ['reasoning', 'multimodal'],
+    ideology: { openness: -2, pacing: 1, governance: 1, mission: -1 },
+    techAffinity: ['hv_power', 'renewable_ppa', 'gpu_cluster', 'liquid_cooling'],
+  },
+  {
+    id: 'catbox',
+    name: 'Schrödinger Labs',
+    nameZh: '薛定谔量子智能',
+    headline: '神秘物理实验室宣布进军 AI：“在发版之前，我们的模型同时处于 SOTA 和哑弹态。”',
+    headlineEn: 'emerged from stealth claiming breakthroughs in formal reasoning.',
+    color: '#0891b2',
+    personality: '硬核物理 · 形式化怪才',
+    personalityEn: 'Physics Lab · Formal Math',
+    background: '由一群量子计算与数学竞赛金牌得主组建，产品界面极简但推理与证明能力骇人。',
+    backgroundEn: 'Physicists & IMO medalists obsessed with mathematical proofs and pure reasoning.',
+    cash: 480,
+    researchPower: 9.2,
+    aggressiveness: 0.48,
+    openness: 0.15,
+    costEfficiency: 0.65,
+    price: 'premium',
+    free: 0,
+    cadence: [5, 6],
+    specialtyDims: ['reasoning', 'coding'],
+    ideology: { openness: 1, pacing: -1, governance: 1, mission: -2 },
+    techAffinity: ['licensed_corpus', 'long_context', 'cot_reasoning', 'synthetic_data'],
+  },
+  {
+    id: 'stealthzero',
+    name: 'StealthZero',
+    nameZh: '零号奇点',
+    headline: '仅凭一页纯黑官网融资 5 亿美元宣布入局 AI：“暂无产品，直奔奇点。”',
+    headlineEn: 'raised $500M off a blank black webpage: "No product, pure singularity."',
+    color: '#4f46e5',
+    personality: '神秘隐身 · 直奔安全奇点',
+    personalityEn: 'Stealth Unicorn · Pure AGI',
+    background: '零营销、零消费端 App、全员顶薪资深学者，一心只想闷声造出安全可控的超级智能。',
+    backgroundEn: 'Zero marketing, pure senior research density, laser-locked on safe superintelligence.',
+    cash: 860,
+    researchPower: 9.4,
+    aggressiveness: 0.62,
+    openness: 0,
+    costEfficiency: 0.55,
+    price: 'premium',
+    free: 0,
+    cadence: [5, 6],
+    specialtyDims: ['reasoning', 'agent'],
+    ideology: { openness: 2, pacing: -2, governance: 1, mission: -2 },
+    techAffinity: ['data_clean', 'rlhf', 'safety_guard', 'cot_reasoning', 'bci_data'],
+  },
+];
+
+export const SPINOFF_SUFFIXES: readonly [string, string][] = [
+  ['星穹智能', 'Astral AI'],
+  ['安全超智', 'SafeMind'],
+  ['思维机器', 'Thinking Co'],
+  ['极光实验室', 'Aurora Labs'],
+  ['临界智能', 'Threshold AI'],
+  ['原初权重', 'Prima AI'],
+  ['自由梯度', 'FreeGrad'],
+  ['因果工坊', 'CausalWorks'],
+];
+
+export const SPINOFF_COLORS = [
+  '#c026d3',
+  '#e11d48',
+  '#0284c7',
+  '#059669',
+  '#ea580c',
+  '#4f46e5',
+  '#ca8a04',
+  '#be123c',
+] as const;

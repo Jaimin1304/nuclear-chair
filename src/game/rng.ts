@@ -19,7 +19,3 @@ export function ordered<T>(seed: string, list: readonly T[]): T[] {
     .sort((a, b) => a.n - b.n)
     .map((x) => x.v)
 }
-export function dailySeed(date = new Date()): string {
-  // UTC is the shared industry clock, independent of the device's time zone.
-  return `daily-${date.toISOString().slice(0, 10)}`
-}

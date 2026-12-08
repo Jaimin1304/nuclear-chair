@@ -9,9 +9,9 @@ import {
 } from '../game/state';
 import { ORIGINS } from '../game/content/origins';
 
-export const SAVE_KEY = 'nuclear-chair-save-v3';
-export const SCORES_KEY = 'nuclear-chair-scores-v3';
-export const UNLOCKS_KEY = 'nuclear-chair-unlocks-v3';
+export const SAVE_KEY = 'nuclear-chair-save-v10';
+export const SCORES_KEY = 'nuclear-chair-scores-v10';
+export const UNLOCKS_KEY = 'nuclear-chair-unlocks-v10';
 
 export interface Recording {
   version: number;
@@ -48,7 +48,7 @@ export function restore(value: unknown): GameState {
     typeof v.seed !== 'string' ||
     typeof v.company !== 'string' ||
     typeof v.series !== 'string' ||
-    !['daily', 'free', 'challenge'].includes(v.mode) ||
+    !['free', 'challenge'].includes(v.mode) ||
     !Array.isArray(v.actions)
   )
     throw new Error('存档内容不完整。');

@@ -16,11 +16,13 @@ export interface Choice {
   detail: string;
   effects: Effect;
 }
+export type EventEra = 1 | 2 | 3 | 4;
 export interface IndustryEvent {
   id: string;
   title: string;
   body: string;
   category: string;
+  era?: EventEra;
   choices: Choice[];
 }
 const event = (
@@ -30,7 +32,8 @@ const event = (
   category: string,
   a: Choice,
   b: Choice,
-): IndustryEvent => ({ id, title, body, category, choices: [a, b] });
+  era?: EventEra,
+): IndustryEvent => ({ id, title, body, category, ...(era ? { era } : {}), choices: [a, b] });
 const choice = (text: string, detail: string, effects: Effect): Choice => ({
   text,
   detail,
@@ -476,5 +479,258 @@ export const EVENTS: IndustryEvent[] = [
     '传闻',
     choice('关掉社交媒体', '研发推进 +10 · 人才 +1', { work: 10, talent: 1 }),
     choice('回复一个椅子表情', '热度 +9', { hype: 9 }),
+    4,
+  ),
+  // ── 16 fresh era-flavored 2022–2032 AI meme events (total: 56 public events!) ──
+  event(
+    'prompteng',
+    '年薪百万的提示词工程师',
+    '猎头递来一份简历，核心技能是“会给模型说：你是一个顶尖专家，深呼吸”。',
+    '招聘',
+    choice('请他优化系统提示', '现金 -4M · 产品化 +8', { cash: -4, product: 8 }),
+    choice('省钱继续招算法', '人才 +3 · 热度 +3', { talent: 3, hype: 3 }),
+    1,
+  ),
+  event(
+    'sixfingers',
+    '生图模型又画了六根手指',
+    '用户说虽然多了一根，但拿咖啡杯显得更稳了。',
+    '产品',
+    choice('补齐手部数据集', '现金 -6M · 研究洞见 +3 · 产品化 +5', {
+      cash: -6,
+      insight: 3,
+      product: 5,
+    }),
+    choice('自嘲做成官方海报', '热度 +12 · 信任 -2', { hype: 12, trust: -2 }),
+    1,
+  ),
+  event(
+    'letterpause',
+    '联名信呼吁暂停训练半年',
+    '签名的几家公司，刚发完推特就顺手又下了两万张卡的订单。',
+    '伦理',
+    choice('公开安全路线回应', '信任 +10 · 热度 +4', { trust: 10, hype: 4 }),
+    choice('低调继续跑集群', '研发推进 +14 · 信任 -4', { work: 14, trust: -4 }),
+    1,
+  ),
+  event(
+    'wrapperboom',
+    '一夜间冒出三百家套壳应用',
+    '它们的界面颜色不同，但报错信息长得一模一样。',
+    '市场',
+    choice('推出开发者返佣', '现金 +12M · 热度 +8', { cash: 12, hype: 8 }),
+    choice('自己下场做官方版', '产品化 +9 · 信任 -3', { product: 9, trust: -3 }),
+    1,
+  ),
+  event(
+    'ghibliwave',
+    '全网疯传像素滤镜自拍',
+    '你的显卡风扇已经发出民航客机起飞的声音。',
+    '社区',
+    choice('紧急扩容扛住流量', '现金 -10M · 算力 +6 · 热度 +18', {
+      cash: -10,
+      compute: 6,
+      hype: 18,
+    }),
+    choice('每人每天限免三张', '现金 +6M · 信任 +3', { cash: 6, trust: 3 }),
+    2,
+  ),
+  event(
+    'slopweb',
+    '互联网一半内容是 AI 写的',
+    '爬虫团队哭诉：我们刚刚把自家去年的输出又爬了回来。',
+    '数据',
+    choice('重金采购人类标注', '现金 -12M · 研究洞见 +5 · 安全 +6', {
+      cash: -12,
+      insight: 5,
+      safety: 6,
+    }),
+    choice('严筛高分过滤管线', '研发推进 -4 · 研究洞见 +2', {
+      work: -4,
+      insight: 2,
+    }),
+    2,
+  ),
+  event(
+    'overthink',
+    '慢思考模型在“你好”上想了四分钟',
+    '用户看着滚动的思维链，顺手泡好了面。',
+    '研究',
+    choice('加动态思考预算', '现金 -6M · 产品化 +8 · 研究洞见 +2', {
+      cash: -6,
+      product: 8,
+      insight: 2,
+    }),
+    choice('宣传这是深度共情', '热度 +10 · 信任 -4', { hype: 10, trust: -4 }),
+    2,
+  ),
+  event(
+    'benchmarkking',
+    '竞技场盲测突然飙到第一',
+    '后来发现是因为它特别爱用表情包和加粗小标题。',
+    '评测',
+    choice('调低讨好倾向', '信任 +9 · 安全 +6', { trust: 9, safety: 6 }),
+    choice('立刻把截图印上官网', '热度 +14 · 耐心 +5 · 信任 -4', {
+      hype: 14,
+      patience: 5,
+      trust: -4,
+    }),
+    2,
+  ),
+  event(
+    'vibecoding',
+    '“氛围编程”席卷全网',
+    '一位产品经理靠不停敲“修一下报错”上线了整个 SaaS。',
+    '社区',
+    choice('推出官方 CLI 与沙盒', '现金 -8M · 产品化 +10 · 热度 +8', {
+      cash: -8,
+      product: 10,
+      hype: 8,
+    }),
+    choice('赞助黑客松比赛', '现金 +4M · 热度 +10', { cash: 4, hype: 10 }),
+    3,
+  ),
+  event(
+    'harnesswar',
+    '大家开始争论 Harness 比模型重要',
+    '有人用去年的小模型配三十个工具链，打平了友商最新旗舰。',
+    'Agent',
+    choice('开源你的编排协议', '热度 +12 · 信任 +7', { hype: 12, trust: 7 }),
+    choice('把工具链深度内嵌', '现金 -8M · 产品化 +9 · 研究洞见 +3', {
+      cash: -8,
+      product: 9,
+      insight: 3,
+    }),
+    3,
+  ),
+  event(
+    'robotslip',
+    '具身机器人发布会现场摔了一跤',
+    '它优雅地滚了两圈，然后举手给自己鼓了掌。',
+    '发布',
+    choice('开放物理仿真数据', '现金 -9M · 研究洞见 +5 · 信任 +6', {
+      cash: -9,
+      insight: 5,
+      trust: 6,
+    }),
+    choice('把摔倒做成表情包', '热度 +15', { hype: 15 }),
+    3,
+  ),
+  event(
+    'agentloop',
+    '两个 Agent 互相礼貌告别了一小时',
+    '“祝您有愉快的一天！”“不，祝您更愉快！”账单烧了四万美元。',
+    '运维',
+    choice('上线循环熔断器', '现金 -5M · 安全 +10 · 产品化 +5', {
+      cash: -5,
+      safety: 10,
+      product: 5,
+    }),
+    choice('全额退费并写复盘', '信任 +9 · 热度 +4', { trust: 9, hype: 4 }),
+    3,
+  ),
+  event(
+    'nuclearplant',
+    '小镇邀请你重启旧核电站',
+    '镇长说电价好商量，只要机房余热冬天能顺便给泳池供暖。',
+    '算力',
+    choice('签下十年供电长约', '现金 -18M · 算力 +16 · 信任 +4', {
+      cash: -18,
+      compute: 16,
+      trust: 4,
+    }),
+    choice('申请地方绿电补贴', '算力 +4 · 信任 +6', {
+      compute: 4,
+      trust: 6,
+    }),
+    4,
+  ),
+  event(
+    'selfreview',
+    '模型给自己的论文打了满分',
+    '审稿意见只有一句：“这项工作优雅得令人落泪。”',
+    '安全',
+    choice('强制人类交叉复核', '现金 -8M · 安全 +14 · 信任 +8', {
+      cash: -8,
+      safety: 14,
+      trust: 8,
+    }),
+    choice('让另一代模型互审', '研发推进 +14 · 安全 -5', {
+      work: 14,
+      safety: -5,
+    }),
+    4,
+  ),
+  event(
+    'senatehearing',
+    '听证会要求现场拔电源演习',
+    '委员认真地问：“如果它学会了自己插回插座怎么办？”',
+    '监管',
+    choice('展示硬件急停开关', '信任 +12 · 安全 +8', { trust: 12, safety: 8 }),
+    choice('科普矩阵乘法原理', '热度 +10 · 耐心 +6', { hype: 10, patience: 6 }),
+    4,
+  ),
+  event(
+    'aitax',
+    '“Token 税”提案登上头条',
+    '经济学家建议每生成一亿字，就给人类发一张免费咖啡券。',
+    '财务',
+    choice('主动资助再培训基金', '现金 -12M · 信任 +14', {
+      cash: -12,
+      trust: 14,
+    }),
+    choice('发布生产力白皮书', '现金 +10M · 耐心 +6 · 信任 -4', {
+      cash: 10,
+      patience: 6,
+      trust: -4,
+    }),
+    4,
   ),
 ];
+
+const LEGACY_ERA: Record<string, EventEra> = {
+  gpu: 1,
+  leak: 1,
+  coffee: 1,
+  investor: 1,
+  waitlist: 1,
+  api: 1,
+  chair: 1,
+  meme: 1,
+  school: 1,
+  outage: 1,
+  strawberry: 2,
+  dash: 2,
+  electric: 2,
+  scaling: 2,
+  midnight: 2,
+  opensource: 2,
+  hallucination: 2,
+  podcast: 2,
+  distill: 2,
+  pricewar: 2,
+  benchmark: 3,
+  talent: 3,
+  enterprise: 3,
+  paper: 3,
+  regulation: 3,
+  board: 3,
+  safetyteam: 3,
+  conference: 3,
+  agentbuy: 3,
+  context: 3,
+  datadeal: 4,
+  grant: 4,
+  burnout: 4,
+  water: 4,
+  demo: 4,
+  evaldebate: 4,
+  acquire: 4,
+  tokens: 4,
+  emergence: 4,
+  rumor: 4,
+};
+
+export function eventEra(e: IndustryEvent): EventEra {
+  return e.era ?? LEGACY_ERA[e.id] ?? 1;
+}

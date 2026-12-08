@@ -7,6 +7,7 @@ import {
   type GameState,
   type Policy,
 } from '../state';
+import { ideologyEffects, shiftIdeology } from '../content/ideology';
 import { projectedScores } from './research';
 import { PRICE_VALUE, updateMarket } from './market';
 import { tntYield } from '../presentation';
@@ -14,9 +15,9 @@ import { reactToPlayerRelease } from './rivals';
 
 function rivalAverageShare(s: GameState, id: string) {
   return (
-    (s.market.developers[id] +
-      s.market.consumers[id] +
-      s.market.enterprise[id]) /
+    ((s.market.developers[id] ?? 0) +
+      (s.market.consumers[id] ?? 0) +
+      (s.market.enterprise[id] ?? 0)) /
     3
   );
 }
@@ -41,17 +42,25 @@ export function release(s: GameState, policy: Policy): void {
   const imminent = s.rivals.some((r) => r.nextRelease - s.month <= 1) ? 7 : 0;
   const silent =
     s.month - (previous?.month ?? 0) >= PACES[s.pace].hackerSilentTurns;
+
+  const ideo = ideologyEffects(s.ideology);
+  const openBlast = policy.open ? ideo.openBlastBonus : 0;
+  const eliteBlast = s.ideology.governance >= 1 && lead > 0 ? 6 : 0;
+
   const index = clamp(
     Math.round(
       (25 +
-        lead * 1.35 +
+        lead * 1.4 +
         (value - rivalValue) * 0.13 +
         surprise * 0.55 +
         imminent +
         (policy.open ? 10 : 0) +
         s.resources.hype * 0.2 +
-        (s.origin === 'opensource' && policy.open ? 10 : 0)) *
-        (s.origin === 'hacker' && silent ? 1.3 : 1),
+        (s.origin === 'opensource' && policy.open ? 10 : 0) +
+        openBlast +
+        ideo.accelBlastBonus +
+        eliteBlast) *
+        (s.origin === 'hacker' && silent ? 1.35 : 1),
     ),
   );
   const tons = tntYield(index);
@@ -70,19 +79,64 @@ export function release(s: GameState, policy: Policy): void {
   };
   s.models.push(model);
   s.project = null;
-  s.resources.hype = clamp(s.resources.hype + index * 0.28);
-  s.resources.trust = clamp(
-    s.resources.trust + (safety >= 70 ? 5 : safety < 45 ? -10 : 0),
+  s.resources.hype = clamp(
+    s.resources.hype +
+      index * 0.28 -
+      (!policy.open ? ideo.closedLaunchHypePenalty : 0),
   );
-  s.patience = clamp(s.patience + 6 + (index >= 70 ? 6 : 0));
-  if (policy.open) s.openReleases++;
+
+  const lowSafetyExtra =
+    safety < 60 ? ideo.enterpriseStrictPenalty + ideo.accelTrustPenalty : 0;
+  const chipClosedHit = s.origin === 'chipmaker' && !policy.open ? -4 : 0;
+  s.resources.trust = clamp(
+    s.resources.trust +
+      (safety >= 70
+        ? 5 + ideo.safeTrustGainBonus
+        : safety < 45
+          ? -10 - lowSafetyExtra
+          : -Math.round(lowSafetyExtra * 0.6)) +
+      chipClosedHit,
+  );
+  if (chipClosedHit < 0) {
+    s.news.unshift({
+      month: s.month,
+      kind: 'warning',
+      text: '下游云厂忌惮你发布闭源竞品模型：客户信任 -4。',
+    });
+  }
+  const quantDudHit = s.origin === 'quant' && index < 30 ? 2 : 0;
+  s.patience = clamp(
+    s.patience +
+      6 +
+      (index >= 70 ? 6 : 0) -
+      (policy.open ? ideo.openPivotPatiencePenalty : 0) -
+      quantDudHit,
+  );
+
+  // Discrete behavioral ideology drift from actual launch policy (OSGR left < 0, CEAB right > 0)!
+  shiftIdeology(s.ideology, {
+    openness: policy.open ? -1 : 1,
+    pacing: earlyRelease ? 1 : safety >= 78 ? -1 : 0,
+    governance:
+      policy.price === 'premium' ? 1 : policy.price === 'low' ? -1 : 0,
+    mission: policy.price === 'premium' ? 1 : policy.open ? -1 : 0,
+  });
+
+  if (policy.open) {
+    s.openReleases++;
+    if (ideo.openRivalLeak > 0) {
+      s.rivals.forEach((r) => {
+        r.researchPower = round(r.researchPower + ideo.openRivalLeak);
+      });
+    }
+  }
   if (s.origin === 'opensource' && policy.open) {
     const added = 8 + Math.floor(index / 10);
     s.originState.contributors += added;
     s.resources.hype = clamp(s.resources.hype + 16);
-    s.resources.cash += 5 + added * 0.25;
+    s.resources.cash += round(5 + Math.log1p(added) * 3.2);
     s.rivals.forEach((r) => {
-      r.researchPower += 0.25;
+      r.researchPower += 0.2;
     });
     s.news.unshift({
       month: s.month,

@@ -292,6 +292,6 @@ export function gameDate(s: GameState) {
 export function gameDateLabel(s: GameState) {
   const finished =
     s.month === duration(s) && s.ending && s.ledger.at(-1)?.month === s.month;
-  if (finished) return s.pace === 'standard' ? '2032 Q1' : '2032-01';
+  if (finished) return s.pace === 'standard' ? '2036 Q1' : '2036-01';
   return dateLabel(s.month, s.pace, s.campaign.startDate);
 }

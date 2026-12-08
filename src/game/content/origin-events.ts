@@ -40,6 +40,44 @@ export const ORIGIN_EVENTS: Record<OriginId, IndustryEvent[]> = {
       ],
     },
   ],
+  chipmaker: [
+    {
+      id: 'chip-customer',
+      category: '起源',
+      title: '大客户质疑你下场抢饭碗',
+      body: '三大云厂联合来电：“我们一年买你几百亿的卡，现在你在拿更好的卡训竞品？”',
+      choices: [
+        {
+          text: '承诺开源参考模型与优化库',
+          detail: '信任 +10 · 热度 +8 · 现金 +10M',
+          effects: { trust: 10, hype: 8, cash: 10 },
+        },
+        {
+          text: '优先留出最先进晶圆自用',
+          detail: '算力 +12 · 研发推进 +14 · 信任 -8',
+          effects: { compute: 12, work: 14, trust: -8 },
+        },
+      ],
+    },
+    {
+      id: 'chip-yield',
+      category: '起源',
+      title: '新工艺良率突然飙升',
+      body: '晶圆厂发来捷报：最新一代 AI 加速卡良率远超预期，多出一整批工程样品。',
+      choices: [
+        {
+          text: '全部拉进自家训练集群',
+          detail: '算力 +16 · 模型潜力 +2',
+          effects: { compute: 16, insight: 2 },
+        },
+        {
+          text: '高价拍卖给饥渴的同行',
+          detail: '现金 +36M · 耐心 +8 · 热度 +4',
+          effects: { cash: 36, patience: 8, hype: 4 },
+        },
+      ],
+    },
+  ],
   university: [
     {
       id: 'lab-review',
@@ -74,6 +112,44 @@ export const ORIGIN_EVENTS: Record<OriginId, IndustryEvent[]> = {
           text: '带着论文送他去创业',
           detail: '人才 -2 · 信任 +10 · 现金 +12M',
           effects: { talent: -2, trust: 10, cash: 12 },
+        },
+      ],
+    },
+  ],
+  quant: [
+    {
+      id: 'quant-lp',
+      category: '起源',
+      title: 'LP 季度电话会灵魂发问',
+      body: '投资人盯着机房电费账单问：“你们到底是做量化对冲，还是在偷偷炼 AGI？”',
+      choices: [
+        {
+          text: '拿出策略超额收益稳住 LP',
+          detail: '现金 +22M · 耐心 +10 · 研发推进 -8',
+          effects: { cash: 22, patience: 10, work: -8 },
+        },
+        {
+          text: '把大模型包装成下一代交易引擎',
+          detail: '热度 +12 · 模型潜力 +2 · 耐心 -4',
+          effects: { hype: 12, insight: 2, patience: -4 },
+        },
+      ],
+    },
+    {
+      id: 'quant-kernel',
+      category: '起源',
+      title: '底薪极客重写了通信算子',
+      body: '一位写惯了纳秒级撮合系统的工程师，顺手把训练集群通信延迟砍掉一半。',
+      choices: [
+        {
+          text: '公开硬核技术报告震动 AI 圈',
+          detail: '热度 +16 · 信任 +8 · 人才 +3',
+          effects: { hype: 16, trust: 8, talent: 3 },
+        },
+        {
+          text: '作为绝密护城河闷声狂训',
+          detail: '研发推进 +22 · 模型潜力 +3',
+          effects: { work: 22, insight: 3 },
         },
       ],
     },
@@ -213,7 +289,8 @@ export function effectiveChoice(
   )
     return c;
   for (const key of ['cash', 'trust'] as const)
-    if ((c.effects[key] ?? 0) < 0) c.effects[key]! *= 1.5;
+    if ((c.effects[key] ?? 0) < 0)
+      c.effects[key] = Math.round(c.effects[key]! * 1.75);
   const labels: Record<string, string> = {
     cash: '现金',
     compute: '算力',

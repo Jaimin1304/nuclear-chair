@@ -5,7 +5,19 @@ import {
 } from '../game/content/rival-profiles';
 import { DIMS, LABELS, PACES, share, type GameState, type Report } from '../game/state';
 import { originById } from '../game/content/origins';
-import { endingFor } from '../game/content/endings';
+import {
+  IDEOLOGY_AXES,
+  IDEOLOGY_STEPS,
+  diagnoseSect,
+  snapIdeologyStep,
+  stepLabelFor,
+} from '../game/content/ideology';
+import {
+  endingFor,
+  isExtinctionEnding,
+  isMundaneEnding,
+} from '../game/content/endings';
+import { rankCompanies } from '../game/systems/research';
 import {
   GAME_TITLE,
   blastTierLabel,
@@ -70,7 +82,7 @@ export function victimExtraIds(r: Report): string[] {
 }
 
 export function victimDisplayName(r: Report, s: GameState, locale: Locale): string {
-  if (r.rival) return s.company;
+  if (r.rival || r.victimIds[0] === 'player') return s.company;
   const id = r.victimIds[0];
   const prof = id ? rivalProfile(id) : undefined;
   if (!prof) return locale === 'zh' ? '竞品' : 'Rival';
@@ -92,6 +104,19 @@ export function reportText(s: GameState, r?: Report, locale: Locale = 'zh'): str
     return `💥 NUCLEAR CHAIR: ${publisher} shipped ${r.name} — ${yieldStr} (Blast ${r.index}/100)!\n🪑 ${victim} CEO posture check · ${analogy}\n"${tr(r.quote)}"\n📅 ${dateLabel(r.month, s.pace)} · ${paceName} · ${originName} · seed ${s.seed}\nCan you blast harder? #NuclearChair #AGI`;
   }
   const best = formatYield(s.maxTons, locale);
+  const end = endingFor(s);
+  if (end) {
+    const culprit =
+      isExtinctionEnding(s.ending) && s.doomTriggerCompany
+        ? locale === 'zh'
+          ? `\n☢️ 事故源头：${s.doomTriggerCompany} 解锁【${s.doomTriggerTech ?? 'AGI'}】`
+          : `\n☢️ Triggered by: ${s.doomTriggerCompany} unlocking ${tr(s.doomTriggerTech ?? 'AGI')}`
+        : '';
+    if (locale === 'zh') {
+      return `🪑《核椅畏》结局达成：【${end.title}】(${end.badge})！\n“${end.quote}”${culprit}\n🏢 ${s.company} · ${gameDateLabel(s)} · 最高当量 ${best} · 种子 ${s.seed} #核椅畏 #AI大亨模拟器`;
+    }
+    return `🪑 NUCLEAR CHAIR Ending: [${tr(end.title)}]!\n"${tr(end.quote)}"${culprit}\n🏢 ${s.company} · ${gameDateLabel(s)} · Peak ${best} · seed ${s.seed} #NuclearChair #AGI`;
+  }
   if (locale === 'zh') {
     return `💥《核椅畏》${s.company} 征战 ${gameDateLabel(s)}，最高炸出 ${best}！\n${paceName} · ${originName} · 种子 ${s.seed} #核椅畏`;
   }
@@ -837,48 +862,171 @@ export async function endingCardPNG(
   if (!c) throw new Error(tr('浏览器无法生成图片。'));
   c.imageSmoothingEnabled = false;
 
-  c.fillStyle = '#e8dcff';
+  const isDoom = isExtinctionEnding(s.ending);
+  const isDystopia = s.ending === 'synth_dystopia';
+  const paperBg = isDoom
+    ? '#2b1419'
+    : isDystopia
+      ? '#211138'
+      : s.ending === 'synth_utopia'
+        ? '#dcfce7'
+        : '#e8dcff';
+  const textMain = isDoom || isDystopia ? '#fff8eb' : INK;
+  const textSub = isDoom ? '#fca5a5' : isDystopia ? '#f0abfc' : '#7c2d96';
+
+  c.fillStyle = paperBg;
   c.fillRect(0, 0, W, H);
-  c.fillStyle = INK;
+  c.fillStyle = isDoom ? '#7f1d1d' : INK;
   c.fillRect(0, 0, W, 120);
-  c.fillStyle = '#ffe456';
+  c.fillStyle = end?.accent ?? '#ffe456';
   c.font = `32px ${FONT}`;
   c.textBaseline = 'middle';
   c.fillText(GAME_TITLE[locale], 52, 48);
-  c.fillStyle = '#e5d8ff';
+  c.fillStyle = '#f3e8ff';
   c.font = `20px ${FONT}`;
   c.fillText(
-    `2022–2032 · ${tr(PACES[s.pace].name)} · ${tr(originById(s.origin).name)} · ${s.company}`,
+    `2022–2036 · ${tr(PACES[s.pace].name)} · ${tr(originById(s.origin).name)} · ${s.company}`,
     52,
     88,
   );
 
   c.textBaseline = 'top';
-  c.fillStyle = '#7c2d96';
-  c.font = `24px ${FONT}`;
-  c.fillText(end?.tag ?? 'ODYSSEY COMPLETE', 52, 148);
-  c.fillStyle = INK;
-  c.font = `54px ${FONT}`;
-  drawWrapped(c, tr(end?.title ?? '创业落幕'), 52, 184, 976, 62, 2);
+  c.fillStyle = textSub;
+  c.font = `23px ${FONT}`;
+  c.fillText(`${tr(end?.badge ?? '')}  ·  ${end?.tag ?? 'ODYSSEY COMPLETE'}`, 52, 144);
+  c.fillStyle = textMain;
+  c.font = `50px ${FONT}`;
+  drawWrapped(c, tr(end?.title ?? '创业落幕'), 52, 180, 976, 58, 2);
 
   const [sceneC, sceneCtx] = makeSceneCanvas();
-  const isLoss = s.ending === 'bankrupt' || s.ending === 'fired' || s.ending === 'ppt';
+  const isLoss =
+    isDoom ||
+    s.ending === 'bankrupt' ||
+    s.ending === 'fired' ||
+    s.ending === 'rival_agi';
   renderSceneFrame(sceneCtx, {
-    intensity: isLoss ? 82 : bestReport?.index ?? 15,
+    intensity:
+      s.ending === 'rival_agi'
+        ? 100
+        : isLoss
+          ? 82
+          : (bestReport?.index ?? 15),
     progress: 0.74,
-    loopPhase: 0.2,
+    loopPhase: 0.22,
     actorId: isLoss ? 'player' : bestReport ? victimActorId(bestReport) : 'player',
     variant,
     origin: s.origin,
     extraVictims: !isLoss && bestReport ? victimExtraIds(bestReport) : undefined,
+    endingId: s.ending ?? undefined,
   });
-  drawPixelBox(c, 52, 276, 976, 656, INK, 10, 8);
-  c.drawImage(sceneC, 60, 284, 960, 640);
+  drawPixelBox(c, 52, 266, 976, 560, INK, 10, 8);
+  // Crisp 3.4x centered cover fit inside frame
+  c.drawImage(sceneC, 120, 274, 840, 544);
 
-  drawPixelBox(c, 52, 956, 976, 122, '#ffe456', 8, 5);
+  if (isDoom && s.doomTriggerCompany) {
+    drawPixelBox(c, 134, 766, 812, 46, '#fef08a', 0, 3);
+    c.fillStyle = '#7f1d1d';
+    c.font = `19px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(
+      locale === 'zh'
+        ? `☢️ 事故责任方：${s.doomTriggerCompany}（解锁【${s.doomTriggerTech ?? 'AGI'}】）`
+        : `☢️ Triggered by: ${s.doomTriggerCompany} (${tr(s.doomTriggerTech ?? 'AGI')})`,
+      540,
+      789,
+    );
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+  } else if (isMundaneEnding(s.ending)) {
+    const top = rankCompanies(s)[0];
+    if (top) {
+      const wName = top.isPlayer
+        ? s.company
+        : locale === 'zh'
+          ? (top.nameZh ?? top.name)
+          : top.name;
+      drawPixelBox(c, 134, 766, 812, 46, '#f8fafc', 0, 3);
+      c.fillStyle = INK;
+      c.font = `19px ${FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(
+        locale === 'zh'
+          ? `📊 2036 综合实力第一：${wName}（${top.score} 分 · 份额 ${top.sharePct}%）`
+          : `📊 2036 Score Champion: ${wName} (${top.score} pts · ${top.sharePct}% share)`,
+        540,
+        789,
+      );
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+    }
+  }
+
+  // MBTI-style AI Sect Diagnosis Banner!
+  const sect = diagnoseSect(s, locale);
+  drawPixelBox(c, 52, 848, 976, 154, end?.accent ?? '#ffe456', 8, 5);
   c.fillStyle = INK;
-  c.font = `28px ${FONT}`;
-  drawWrapped(c, `“${tr(end?.quote ?? '')}”`, 82, 984, 916, 36, 2);
+  c.fillRect(76, 870, 178, 40);
+  c.fillStyle = '#ffe456';
+  c.font = `22px ${FONT}`;
+  c.textAlign = 'center';
+  c.fillText(sect.code, 165, 878);
+  c.textAlign = 'left';
+  c.fillStyle = '#62369a';
+  c.font = `18px ${FONT}`;
+  c.fillText(
+    locale === 'zh' ? '📜 AI 宗派诊断书' : '📜 AI SECT DIAGNOSIS',
+    272,
+    880,
+  );
+  c.fillStyle = INK;
+  c.font = `36px ${FONT}`;
+  c.fillText(sect.title, 76, 922);
+  c.fillStyle = '#4e2f78';
+  c.font = `20px ${FONT}`;
+  drawWrapped(c, sect.subtitle, 76, 966, 926, 24, 1);
+
+  // Compact 4-axis 5-step discrete ideology spectrum row (OSGR left <-> CEAB right)
+  const chipW = 232;
+  IDEOLOGY_AXES.forEach((ax, idx) => {
+    const step = snapIdeologyStep(s.ideology[ax.id]);
+    const slotText = stepLabelFor(ax.id, step, locale);
+    const cx = 52 + idx * (chipW + 16);
+    drawPixelBox(c, cx, 1020, chipW, 56, '#fffdf4', 2, 3);
+    c.textAlign = 'center';
+    c.fillStyle = INK;
+    c.font = `14px ${FONT}`;
+    c.fillText(
+      `${ax.negCode} ${ax.icon} ${slotText} ${ax.posCode}`,
+      cx + chipW / 2,
+      1030,
+    );
+    // 5 discrete pixel slots
+    const bx = cx + 16;
+    const gap = 4;
+    const cellW = Math.floor((chipW - 32 - gap * 4) / 5);
+    IDEOLOGY_STEPS.forEach((slot, si) => {
+      const sx = bx + si * (cellW + gap);
+      const isCur = slot === step;
+      c.fillStyle = isCur
+        ? slot === 0
+          ? '#64748b'
+          : slot < 0
+            ? ax.negColor
+            : ax.posColor
+        : slot === 0
+          ? '#d8d0e8'
+          : '#ebe5f5';
+      c.fillRect(sx, 1052, cellW, 12);
+      if (isCur) {
+        c.strokeStyle = INK;
+        c.lineWidth = 2;
+        c.strokeRect(sx, 1052, cellW, 12);
+      }
+    });
+  });
+  c.textAlign = 'left';
 
   const stats = [
     [tr('最高核爆当量'), formatYield(s.maxTons, locale)],
@@ -888,40 +1036,112 @@ export async function endingCardPNG(
   ];
   stats.forEach(([label, val], i) => {
     const sx = 52 + (i % 2) * 498;
-    const sy = 1102 + Math.floor(i / 2) * 100;
-    drawPixelBox(c, sx, sy, 478, 84, '#fffdf4', 4, 4);
+    const sy = 1094 + Math.floor(i / 2) * 96;
+    drawPixelBox(c, sx, sy, 478, 82, '#fffdf4', 4, 4);
     c.fillStyle = '#62507f';
     c.font = `18px ${FONT}`;
-    c.fillText(label, sx + 22, sy + 14);
+    c.fillText(label, sx + 22, sy + 13);
     c.fillStyle = INK;
     c.font = `30px ${FONT}`;
-    c.fillText(val, sx + 22, sy + 42);
+    c.fillText(val, sx + 22, sy + 40);
   });
 
   const qr = generateQr(shareURL(s, bestReport));
   if (qr) {
-    drawQr(c, qr, 898, 1304, 120, INK, '#fffdf4');
+    drawQr(c, qr, 898, 1300, 120, INK, '#fffdf4');
   }
-  c.fillStyle = INK;
+  c.fillStyle = textMain;
   c.font = `20px ${FONT}`;
+  drawWrapped(c, `“${tr(end?.quote ?? '')}”`, 52, 1306, 820, 26, 2);
+  c.fillStyle = textSub;
+  c.font = `16px ${FONT}`;
   c.fillText(
     locale === 'zh'
-      ? `结算时间：${gameDateLabel(s)} · 行业线：${s.seed}`
-      : `Finished: ${gameDateLabel(s)} · Seed: ${s.seed}`,
+      ? `结算：${gameDateLabel(s)} · 种子：${s.seed} · 扫码挑战同种子 →`
+      : `Finished: ${gameDateLabel(s)} · Seed: ${s.seed} · Scan to challenge →`,
     52,
-    1330,
-  );
-  c.fillStyle = '#5c487a';
-  c.font = `18px ${FONT}`;
-  c.fillText(
-    locale === 'zh'
-      ? '扫码用同一条行业线挑战我的十年纪录 →'
-      : 'Scan to challenge my 10-year run on the same seed →',
-    52,
-    1368,
+    1378,
   );
 
   return canvasToPngBlob(canvas, tr('PNG 导出失败。'));
+}
+
+/**
+ * 6) Looping Ending Meme GIF89a (480 × 416, 16 frames) for viral sharing of the 7 core endings!
+ */
+export async function endingGif(
+  s: GameState,
+  locale: Locale = 'zh',
+  variant = 0,
+): Promise<Blob> {
+  await document.fonts.ready;
+  const tr = translator(locale);
+  const end = endingFor(s);
+  const W = 480;
+  const H = 416;
+  const headerH = 40;
+  const sceneH = 320;
+  const footerY = headerH + sceneH;
+  const [sceneC, sceneCtx] = makeSceneCanvas();
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = H;
+  const c = out.getContext('2d', { willReadFrequently: true });
+  if (!c) throw new Error(tr('浏览器无法生成动图。'));
+  c.imageSmoothingEnabled = false;
+
+  const isDoom = isExtinctionEnding(s.ending);
+  const bestReport = [...s.reports].filter((x) => !x.rival).sort((a, b) => b.index - a.index)[0];
+  const frameCount = 16;
+  const frames: GifFrame[] = Array.from({ length: frameCount }, (_, i) => {
+    const loopPhase = i / frameCount;
+    renderSceneFrame(sceneCtx, {
+      intensity: s.ending === 'rival_agi' ? 100 : (bestReport?.index ?? 50),
+      progress: 0.74,
+      loopPhase,
+      actorId: 'player',
+      variant,
+      origin: s.origin,
+      endingId: s.ending ?? undefined,
+    });
+
+    c.fillStyle = isDoom ? '#7f1d1d' : INK;
+    c.fillRect(0, 0, W, headerH);
+    c.fillStyle = end?.accent ?? '#ffe456';
+    c.font = `16px ${FONT}`;
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    c.fillText(tr(end?.title ?? '创业落幕').slice(0, 22), 12, 20);
+    c.textAlign = 'right';
+    c.fillStyle = '#f3e8ff';
+    c.font = `12px ${FONT}`;
+    c.fillText(gameDateLabel(s), W - 10, 20);
+
+    c.drawImage(sceneC, 0, headerH, W, sceneH);
+
+    c.fillStyle = INK;
+    c.fillRect(0, footerY, W, 3);
+    c.fillStyle = end?.accent ?? '#ffe456';
+    c.fillRect(0, footerY + 3, W, H - footerY - 3);
+    c.textAlign = 'left';
+    c.fillStyle = INK;
+    c.font = `14px ${FONT}`;
+    const line1 =
+      isDoom && s.doomTriggerCompany
+        ? locale === 'zh'
+          ? `☢️ ${s.doomTriggerCompany} 解锁【${s.doomTriggerTech ?? 'AGI'}】`
+          : `☢️ ${s.doomTriggerCompany} · ${tr(s.doomTriggerTech ?? 'AGI')}`
+        : `${s.company} · ${tr(end?.badge ?? '')}`;
+    c.fillText(line1.slice(0, 34), 12, footerY + 21);
+    c.font = `11px ${FONT}`;
+    c.fillStyle = '#3b2454';
+    c.fillText(`“${tr(end?.quote ?? '')}”`.slice(0, 39), 12, footerY + 42);
+
+    return { rgba: c.getImageData(0, 0, W, H).data, delayMs: 115 };
+  });
+
+  const bytes = encodeGif(W, H, frames, 0);
+  return new Blob([bytes.buffer as ArrayBuffer], { type: 'image/gif' });
 }
 
 export async function nativeShareBlob(

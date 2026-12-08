@@ -7,13 +7,14 @@ import { isInAppBrowser, shareURL, victimActorId } from '../src/services/share';
 import { parseChallengeInvite } from '../src/services/startup';
 import { encodeGif } from '../src/services/gif';
 import { generateQr, qrFormatBits, qrVersionBits } from '../src/services/qr';
-import { ceoStyleFor } from '../src/ui/NuclearChair/animator';
+import { ORIGINS } from '../src/game/content/origins';
+import { ORIGIN_CEO_STYLES, ceoStyleFor } from '../src/ui/NuclearChair/animator';
 import { registerGameTools } from '../src/services/webmcp';
 
-void test('Unicode company names round-trip in v3 saves and produce compact challenge URLs', () => {
+void test('Unicode company names round-trip in v10 saves and produce compact challenge URLs', () => {
   const s = step(
-    createGame('daily-2026-12-07', '椅子智能', 'CHAIR', 'daily', 'garage', 'standard'),
-    { type: 'act', action: 'recruit' },
+    createGame('run-2026abc', '椅子智能', 'CHAIR', 'free', 'garage', 'standard'),
+    { type: 'act', action: 'marketing' },
   );
   assert.deepEqual(restore(recording(s)), s);
   const url = shareURL(s, undefined, 'https://demo.github.io/nuclear-chair/');
@@ -22,7 +23,7 @@ void test('Unicode company names round-trip in v3 saves and produce compact chal
   const parsed = new URL(url);
   const invite = parseChallengeInvite(parsed.search);
   assert(invite);
-  assert.equal(invite.seed, 'daily-2026-12-07');
+  assert.equal(invite.seed, 'run-2026abc');
   assert.equal(invite.origin, 'garage');
   assert.equal(invite.pace, 'standard');
   assert.equal(invite.challenger, '椅子智能');
@@ -32,10 +33,15 @@ void test('legacy, corrupt and excessive recordings are cleanly rejected', () =>
   assert.throws(() => restore(null));
   assert.throws(() => restore({ version: 1 }));
   assert.throws(() => restore({ version: 2 }));
+  assert.throws(() => restore({ version: 3 }));
+  assert.throws(() => restore({ version: 6 }));
+  assert.throws(() => restore({ version: 7 }));
+  assert.throws(() => restore({ version: 8 }));
+  assert.throws(() => restore({ version: 9 }));
   assert.throws(() => restore({ version: 999 }));
   const record = recording(createGame('a'));
   record.actions = [{ type: 'endMonth' }, { type: 'endMonth' }];
-  assert.throws(() => restore(record), /新闻/);
+  assert.throws(() => restore(record), /剧情事件/);
   assert.throws(
     () =>
       restore({
@@ -106,10 +112,27 @@ void test('QR generator matches ISO/IEC 18004 format/version BCH vectors and enc
   assert.equal(generateQr('x'.repeat(210)), null);
 });
 
-void test('all 6 rival CEOs have distinct styles and victim alignment matches publisher', () => {
+void test('all 6 rival CEOs and all 7 origin CEOs have distinct styles and victim alignment matches publisher', () => {
   const ids = ['crown', 'deep', 'common', 'titan', 'rocket', 'moonlake'];
   const shirts = new Set(ids.map((id) => ceoStyleFor(id).shirt));
   assert.equal(shirts.size, 6);
+  // Every origin has its own signature CEO style (unique shirt & visual silhouette!)
+  assert.equal(Object.keys(ORIGIN_CEO_STYLES).length, ORIGINS.length);
+  const originShirts = new Set(
+    ORIGINS.map((o) => ceoStyleFor('player', 0, o.id).shirt),
+  );
+  assert.equal(originShirts.size, ORIGINS.length);
+  const originFingerprints = new Set(
+    ORIGINS.map((o) => {
+      const st = ceoStyleFor('player', 0, o.id);
+      return `${st.shirt}|${st.hairStyle}|${st.glasses}|${st.coat ?? ''}|${st.hat ?? ''}`;
+    }),
+  );
+  assert.equal(originFingerprints.size, ORIGINS.length);
+  // Alternate cosmetic jacket preserves origin's signature headgear/glasses
+  const altHacker = ceoStyleFor('player', 2, 'hacker');
+  assert.equal(altHacker.hat, 'hood');
+  assert.equal(altHacker.visorColor, '#39ff14');
   let s = step(createGame('victim-check'), {
     type: 'start',
     name: 'CHAIR-1',
@@ -138,8 +161,8 @@ void test('WebMCP registration, valid action, invalid input and cleanup use the 
     name: string;
     annotations: { readOnlyHint: boolean };
     execute: (input: unknown) =>
-      | { resources: { talent: number }; actions: number }
-      | Promise<{ resources: { talent: number }; actions: number }>;
+      | { resources: { hype: number }; actions: number }
+      | Promise<{ resources: { hype: number }; actions: number }>;
   }[] = [];
   let signal: AbortSignal | undefined;
   Object.defineProperty(globalThis, 'document', {
@@ -161,9 +184,10 @@ void test('WebMCP registration, valid action, invalid input and cleanup use the 
   assert.equal(registered[0].name, 'read_company_state');
   assert(registered[0].annotations.readOnlyHint);
   const result = await registered[1].execute({
-    action: { type: 'act', action: 'recruit' },
+    action: { type: 'act', action: 'marketing' },
   });
-  assert.equal(result.resources.talent, 17);
+  // Garage starts inside the ±18 neutral deadzone, so marketing gives exact +16 hype (48 -> 64).
+  assert.equal(result.resources.hype, 64);
   await assert.rejects(async () => registered[1].execute({ oops: true }));
   cleanup?.();
   assert(signal?.aborted);

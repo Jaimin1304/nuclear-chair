@@ -7,9 +7,10 @@ import {
   english,
 } from '../src/i18n';
 import { EVENTS } from '../src/game/content/events';
-import { TECHS, TECH_TIERS } from '../src/game/content/techs';
+import { TECHS, TECH_TAGS } from '../src/game/content/techs';
 import { ENDINGS } from '../src/game/content/endings';
 import { ORIGINS } from '../src/game/content/origins';
+import { ORIGIN_EVENTS } from '../src/game/content/origin-events';
 import { RIVAL_PROFILES } from '../src/game/content/rival-profiles';
 import { PACES } from '../src/game/state';
 import { createGame, step } from '../src/game/engine';
@@ -42,11 +43,11 @@ void test('all core content catalogs localize cleanly to English without mutatin
     shortName: p.shortName,
     description: p.description,
   }));
-  const original = JSON.stringify({ EVENTS, TECHS, TECH_TIERS, ENDINGS, ORIGINS, paceCopy });
+  const original = JSON.stringify({ EVENTS, ORIGIN_EVENTS, TECHS, TECH_TAGS, ENDINGS, ORIGINS, paceCopy });
   const tr = translator('en');
-  const translated = localizeContent({ EVENTS, TECHS, TECH_TIERS, ENDINGS, ORIGINS, paceCopy }, tr);
+  const translated = localizeContent({ EVENTS, ORIGIN_EVENTS, TECHS, TECH_TAGS, ENDINGS, ORIGINS, paceCopy }, tr);
   assert(!/\p{Script=Han}/u.test(JSON.stringify(translated)), JSON.stringify(translated));
-  assert.equal(JSON.stringify({ EVENTS, TECHS, TECH_TIERS, ENDINGS, ORIGINS, paceCopy }), original);
+  assert.equal(JSON.stringify({ EVENTS, ORIGIN_EVENTS, TECHS, TECH_TAGS, ENDINGS, ORIGINS, paceCopy }), original);
   for (const p of RIVAL_PROFILES) {
     assert(!/\p{Script=Han}/u.test(tr(p.personality)), p.personality);
     assert(!/\p{Script=Han}/u.test(tr(p.background)), p.background);
